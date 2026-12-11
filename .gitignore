@@ -1,0 +1,17 @@
+# NEVER COMMIT SALES DATA. This repo is public.
+# Real reports for testing go in test-data/ and nowhere else.
+test-data/
+*.xlsx
+*.xls
+*.csv
+
+# built installers (made by make_installers.py)
+dist/
+*.zip
+
+# scratch
+__pycache__/
+*.pyc
+*.bak
+*.download
+.claude/
