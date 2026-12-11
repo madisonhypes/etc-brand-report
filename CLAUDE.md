@@ -186,6 +186,6 @@ app writes Brand Name before Product Name (the hand-made ones have Product Name 
 app adds no Total row; it keeps only the columns in `COLUMNS_TO_KEEP`. Ask the owner before
 changing any of these.
 
-The owner's original list named three other files (a June export, a hand-made Sunderstorm
-report and the wrong output from the old bug). They were never supplied; the May data above
-covers the same ground, including the same Sunderstorm vendor on Saturdays.
+The owner's original list named three other files (a June export, a hand-made report for one
+vendor and the wrong output from the old bug). They were never supplied; the May data above
+covers the same ground.

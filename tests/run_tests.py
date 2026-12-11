@@ -521,7 +521,7 @@ UPDATER = [u_same_version_is_up_to_date, u_newer_version_switches_in, u_github_f
 # live only in the git-ignored test-data/ folder. So does the list of what to compare,
 # test-data/real-checks.json - nothing about real sales is written in this file.
 #
-#   {"exports": {"vendor":  {"file": "...xlsx", "header_row": 5, "columns": 25, "rows": 17864, "kept_columns": 12},
+#   {"exports": {"vendor":  {"file": "...xlsx", "header_row": 5, "columns": 25, "rows": 12345, "kept_columns": 12},
 #                "product": {...}},
 #    "reports": [{"file": "...xlsx", "export": "vendor", "expect": "same"},
 #                {"file": "...xlsx", "export": "product", "expect": "contains"},
