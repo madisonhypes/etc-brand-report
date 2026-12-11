@@ -151,12 +151,41 @@ the real 1.2.0 release switching itself to the new build), then the real-report 
 passes them, and `python build.py` at version 1.2.0 on commit `35e2ab0` reproduces the
 released 1.2.0 byte-for-byte, which is the proof the rebuilt source matches what was lost.
 
-### Real-report regression checks (not finished)
+### Real-report regression checks
 
-They need three files in `test-data/`, which the owner supplies and which must never be
-committed: `JUNE-SALES-REPORT-TOTAL.xlsx` (a real June export),
-`sunderstorm-report-real.xlsx` (the correct answer, made by hand) and `program-report.xlsx`
-(the wrong output from the old bug). Known so far, with the June file under
-America/Los_Angeles: header on row 5, 25 columns, 18,408 rows. The owner's list of expected
-numbers was cut off after that; ask for the rest and add the checks to `REAL` in
-`tests/run_tests.py`. Until the files are present those checks report "skip".
+These compare the app with reports an employee pulled by hand from real Dutchie exports.
+Everything they need is real sales data (the vendor-level export even has customer and
+employee names in it), so all of it lives in the git-ignored `test-data/` folder and must
+never be committed, quoted in a commit message, or pasted into a file that is published:
+
+- the raw exports for one month, both kinds: the vendor-level "Sales Report" (header on
+  row 5, 25 columns, has Order Time and Vendor Name) and the brand-level "Product Sales
+  Report" (header on row 5, 14 columns, has solddate and Brand Name);
+- the hand-made reports for that month;
+- `test-data/real-checks.json`, the list of what to compare. Its format is described at the
+  top of the real-report section in `tests/run_tests.py`.
+
+For each hand-made report the test reads the names and days out of the report itself, asks
+the app for exactly those from the raw export, and compares the rows:
+
+- `same`: the app's rows are exactly the hand-made rows, and sale times are within a second.
+- `contains`: every hand-made row is in the app's output. Use this where the person then
+  removed rows the app does not filter on (one category only, promo lines, accessories).
+- `ignore`: columns the person edited afterwards (seen so far: Product Name, Inventory Cost).
+
+As set up on 2026-12-11 with the May 2026 data: 14 hand-made reports, 5 `same`, 9 `contains`,
+3 of those with the two ignored columns. All pass in all three zones. With the UTC-getter bug
+put back, the timestamped ones fail in Los Angeles and Auckland and pass in UTC.
+
+On a computer without `test-data/real-checks.json` these two checks report "skip" and
+`publish.py` says so. Do not publish a change to date handling, header detection or the
+export from a computer where they were skipped.
+
+Known differences from the hand-made reports that are NOT bugs: on brand-level reports the
+app writes Brand Name before Product Name (the hand-made ones have Product Name first); the
+app adds no Total row; it keeps only the columns in `COLUMNS_TO_KEEP`. Ask the owner before
+changing any of these.
+
+The owner's original list named three other files (a June export, a hand-made Sunderstorm
+report and the wrong output from the old bug). They were never supplied; the May data above
+covers the same ground, including the same Sunderstorm vendor on Saturdays.

@@ -517,30 +517,138 @@ UPDATER = [u_same_version_is_up_to_date, u_newer_version_switches_in, u_github_f
 
 
 # ───────────────── regression checks on real reports (test-data/) ────────────
-# The files are real sales data, so they live only in the git-ignored test-data/ folder.
+# Real exports and the hand-made reports they are checked against are sales data, so they
+# live only in the git-ignored test-data/ folder. So does the list of what to compare,
+# test-data/real-checks.json - nothing about real sales is written in this file.
+#
+#   {"exports": {"vendor":  {"file": "...xlsx", "header_row": 5, "columns": 25, "rows": 17864, "kept_columns": 12},
+#                "product": {...}},
+#    "reports": [{"file": "...xlsx", "export": "vendor", "expect": "same"},
+#                {"file": "...xlsx", "export": "product", "expect": "contains"},
+#                {"file": "...xlsx", "export": "vendor", "expect": "contains", "ignore": ["Product Name"]}]}
+#
+# For each hand-made report the names (brands or vendors) and the days are read from the
+# report itself; the app is then asked for exactly those names and days from the raw export.
+#   "same"      the app's rows are exactly the hand-made rows
+#   "contains"  every hand-made row is in the app's output (the person then removed some by hand)
+#   "ignore"    columns that were edited by hand afterwards and are left out of the comparison
 
 DATA = ROOT / "test-data"
-JUNE = DATA / "JUNE-SALES-REPORT-TOTAL.xlsx"
+MANIFEST = DATA / "real-checks.json"
 
 
-def r_june_report_header_and_size(env):
-    """The real June export: header on row 5, 25 columns, 18,408 rows."""
-    if not JUNE.exists():
-        env.why = "put JUNE-SALES-REPORT-TOTAL.xlsx in test-data/"; return "skip"
-    ws = openpyxl.load_workbook(JUNE, read_only=True).worksheets[0]
-    first = [[c for c in row] for row in ws.iter_rows(min_row=1, max_row=5, values_only=True)]
-    known = {re.sub(r"[^a-z0-9]", "", n.lower()) for n in
-             ["Location", "Order ID", "Order Time", "solddate", "Vendor Name", "Brand Name", "Product Name", "Category",
-              "ProductID", "Package ID", "External Package ID", "QuantitySold", "Total Inventory Sold", "Gross Sales",
-              "Inventory Cost", "Discounted Amount", "Discount Amount", "Discount", "Net Sales"]}
-    hits = [sum(1 for c in row if c is not None and re.sub(r"[^a-z0-9]", "", str(c).lower()) in known) for row in first]
-    ok(hits[4] >= 3 and max(hits[:4]) < 3, "header should be on row 5 (known names per row: %s)" % hits)
-    eq(len([c for c in first[4] if c not in (None, "")]), 25, "columns in the header")
-    p = env.page(); load(p, JUNE)
-    eq(text(p, "#stRows"), "18,408", "rows the app finds")
+def manifest(env):
+    if not MANIFEST.exists():
+        env.why = "no test-data/real-checks.json on this computer"; return None
+    import json
+    m = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    missing = [e["file"] for e in list(m["exports"].values()) + m["reports"] if not (DATA / e["file"]).exists()]
+    if missing:
+        raise AssertionError("listed in real-checks.json but not in test-data/: " + "; ".join(missing[:5]))
+    return m
 
 
-REAL = [r_june_report_header_and_size]
+def nk(s):
+    return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def cell(v):
+    """A cell as comparable text. Dates count by their DAY (rounded to the second first, so a
+    midnight that comes back as 23:59:59.9999 is still the right day); numbers to the cent."""
+    if v is None: return ""
+    if isinstance(v, dt.datetime): return (v + dt.timedelta(microseconds=500000)).strftime("%Y-%m-%d")
+    if isinstance(v, dt.date): return v.strftime("%Y-%m-%d")
+    if isinstance(v, (int, float)) and not isinstance(v, bool): return "%.2f" % float(v)
+    t = str(v).strip()
+    return "%.2f" % float(t) if re.fullmatch(r"-?\d+(\.\d+)?", t) else t
+
+
+def hand_made(path):
+    """(header, rows, name column, date column) of a hand-made report; total/blank lines dropped."""
+    ws = openpyxl.load_workbook(path, data_only=True).worksheets[0]
+    rows = [list(r) for r in ws.iter_rows(values_only=True)]
+    rows = [r for r in rows if any(c not in (None, "") for c in r)]
+    header = [("" if c is None else str(c).strip()) for c in rows[0]]
+    keys = [nk(h) for h in header]
+    f = keys.index("brandname") if "brandname" in keys else keys.index("vendorname")
+    d = next(keys.index(k) for k in ("ordertime", "solddate") if k in keys)
+    body = [r for r in rows[1:] if r[f] not in (None, "") and isinstance(r[d], dt.datetime)]
+    return header, body, f, d
+
+
+def r_real_exports_load_correctly(env):
+    """Each real export: header row, column count, row count, columns kept, brand or vendor wording."""
+    m = manifest(env)
+    if not m: return "skip"
+    known = {nk(n) for n in ["Location", "Order ID", "Order Time", "solddate", "Vendor Name", "Brand Name", "Product Name",
+                             "Category", "ProductID", "Package ID", "External Package ID", "QuantitySold",
+                             "Total Inventory Sold", "Gross Sales", "Inventory Cost", "Discounted Amount", "Discount Amount",
+                             "Discount", "Net Sales"]}
+    for kind, e in m["exports"].items():
+        ws = openpyxl.load_workbook(DATA / e["file"], read_only=True).worksheets[0]
+        top = [list(r) for r in ws.iter_rows(min_row=1, max_row=e["header_row"], values_only=True)]
+        hits = [sum(1 for c in row if c is not None and nk(c) in known) for row in top]
+        ok(hits[-1] >= 3 and max(hits[:-1] or [0]) < 3, "%s export: header should be on row %d (known names per row: %s)" % (kind, e["header_row"], hits))
+        eq(len([c for c in top[-1] if c not in (None, "")]), e["columns"], kind + " export: columns in the header")
+        p = env.page(); load(p, DATA / e["file"])
+        eq(text(p, "#stRows"), format(e["rows"], ","), kind + " export: rows the app finds")
+        ok("output will keep %d columns" % e["kept_columns"] in text(p, "#status"), kind + " export: " + text(p, "#status"))
+        eq(text(p, "#step2label"), "Choose vendors" if kind == "vendor" else "Choose brands", kind + " export: step 2 label")
+
+
+def r_matches_the_hand_made_reports(env):
+    """The app, given the same names and days, gives the rows a person pulled by hand."""
+    m = manifest(env)
+    if not m: return "skip"
+    problems, checked = [], 0
+    for kind, e in m["exports"].items():
+        todo = [r for r in m["reports"] if r["export"] == kind]
+        if not todo: continue
+        p = env.page(); load(p, DATA / e["file"])
+        for r in todo:
+            label = pathlib.Path(r["file"]).name
+            try:
+                header, body, f, d = hand_made(DATA / r["file"])
+                names = sorted({str(x[f]).strip() for x in body})
+                days = sorted({(x[d] + dt.timedelta(microseconds=500000)).strftime("%Y-%m-%d") for x in body})
+                if p.locator("#chips .chip").count():
+                    p.click("#clearBtn"); p.keyboard.press("Escape")
+                pick(p, *names); preset(p, "clear")
+                have = day_counts(p)
+                eq([x for x in days if x not in have], [], "days in the hand-made report that the app says have no sales")
+                for x in days: day(p, x)
+                p.keyboard.press("Escape")
+                eq(sorted(selected_days(p)), days, "days selected")
+                fname, sheets, out = export(env, p)
+                oh = [str(c).strip() for c in out[0]]
+                skip = {nk(c) for c in r.get("ignore", [])}
+                common = [c for c in oh if c in header and nk(c) not in skip]
+                ok(len(common) >= 6, "too few columns in common to compare: %s" % common)
+                hi, oi = [header.index(c) for c in common], [oh.index(c) for c in common]
+                import collections
+                hers = collections.Counter(tuple(cell(x[i]) for i in hi) for x in body)
+                tool = collections.Counter(tuple(cell(x[i]) for i in oi) for x in out[1:])
+                only_hers, only_tool = sum((hers - tool).values()), sum((tool - hers).values())
+                if r["expect"] == "same":
+                    ok(not only_hers and not only_tool, "%d hand-made rows missing from the app's output, %d extra rows (of %d)" % (only_hers, only_tool, len(body)))
+                    # and the times of day came through untouched (within a rounding second)
+                    oc = oh.index(header[d])
+                    a = sorted(x[d] for x in body); b = sorted(x[oc] for x in out[1:])
+                    worst = max(abs((x - y).total_seconds()) for x, y in zip(a, b))
+                    ok(worst < 1.5, "a sale time moved by %.1f seconds" % worst)
+                elif r["expect"] == "contains":
+                    ok(not only_hers, "%d of %d hand-made rows are not in the app's output" % (only_hers, len(body)))
+                else:
+                    raise AssertionError("unknown expect %r" % r["expect"])
+                checked += 1
+            except Exception as ex:
+                problems.append("%s: %s" % (label, str(ex).splitlines()[0][:200]))
+    env.why = "%d hand-made reports compared" % checked
+    if problems:
+        raise AssertionError("%d of %d hand-made reports do not match  ->  " % (len(problems), checked + len(problems)) + "  ||  ".join(problems))
+
+
+REAL = [r_real_exports_load_correctly, r_matches_the_hand_made_reports]
 
 
 # ─────────────────────────── checks without a browser ────────────────────────
@@ -605,7 +713,7 @@ def main():
         plan = [(z, t) for z in zones for t in BEHAVIOUR]
         if is_build:
             plan += [(zones[0] + "  ·  self-update", t) for t in UPDATER]
-        plan += [(z + "  ·  real reports", t) for t in REAL for z in zones]
+        plan += [(z + "  ·  real reports", t) for z in zones for t in REAL]
         last = None
         for zone, t in plan:
             if a.only and a.only not in t.__name__: continue
