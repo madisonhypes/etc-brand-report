@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Brand Report — Emerald Triangle Cannabis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B140F;
+    --bg-2:#0F1D15;
+    --panel:#13251B;
+    --panel-2:#17311F;
+    --line:#254633;
+    --line-soft:#1c3324;
+    --emerald:#35D07F;
+    --emerald-deep:#1E9E5A;
+    --emerald-glow:rgba(53,208,127,.14);
+    --gold:#E7C583;
+    --text:#ECF6EE;
+    --muted:#88A491;
+    --muted-2:#5E7A67;
+    --danger:#EC8B6E;
+    --warn:#E7C583;
+    --radius:18px;
+    --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --disp:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:var(--body);
+    color:var(--text);
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(53,208,127,.10), transparent 60%),
+      radial-gradient(900px 500px at 110% 120%, rgba(30,158,90,.10), transparent 55%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    min-height:100%;
+    padding:34px 20px 56px;
+  }
+  .wrap{width:100%;max-width:620px;}
+
+  .brandbar{display:flex;align-items:center;gap:12px;margin-bottom:26px;}
+  .mark{
+    width:38px;height:38px;border-radius:11px;flex:0 0 auto;
+    display:grid;place-items:center;
+    background:linear-gradient(150deg,var(--emerald),var(--emerald-deep));
+    box-shadow:0 6px 22px -8px var(--emerald);
+  }
+  .mark svg{width:22px;height:22px;display:block;}
+  .brandbar .txt{line-height:1.15;}
+  .brandbar .co{font-family:var(--disp);font-weight:600;font-size:14px;letter-spacing:.2px;}
+  .brandbar .sub{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+
+  h1{
+    font-family:var(--disp);
+    font-weight:600;
+    font-size:26px;
+    line-height:1.18;
+    margin:0 0 6px;
+    letter-spacing:-.01em;
+  }
+  h1 .accent{color:var(--emerald);}
+  .lede{color:var(--muted);font-size:14.5px;margin:0 0 24px;max-width:52ch;}
+
+  .updatetest{
+    display:flex;align-items:center;gap:13px;
+    background:linear-gradient(135deg,rgba(53,208,127,.16),rgba(231,197,131,.10));
+    border:1px solid var(--emerald);
+    border-radius:14px;padding:14px 16px;margin:0 0 26px;
+    box-shadow:0 0 0 3px var(--emerald-glow);
+    animation:rise .3s ease;
+  }
+  .ut-badge{
+    flex:0 0 auto;width:30px;height:30px;border-radius:50%;
+    background:var(--emerald);color:#07160D;
+    display:grid;place-items:center;font-weight:700;font-size:16px;
+  }
+  .ut-text{font-size:13px;color:var(--text);line-height:1.45;}
+  .ut-text strong{font-family:var(--disp);font-weight:600;color:var(--emerald);}
+
+  .step{margin-bottom:16px;}  .step-label{
+    display:flex;align-items:center;gap:9px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+    color:var(--muted);text-transform:uppercase;margin-bottom:9px;
+  }
+  .step-num{
+    width:19px;height:19px;border-radius:6px;display:grid;place-items:center;
+    background:var(--panel-2);border:1px solid var(--line);
+    color:var(--emerald);font-weight:600;font-size:11px;
+  }
+  .step.done .step-num{background:var(--emerald);border-color:var(--emerald);color:#07160D;}
+  .step.locked{opacity:.42;pointer-events:none;filter:saturate(.4);}
+
+  .drop{
+    position:relative;
+    border:1.5px dashed var(--line);
+    background:linear-gradient(180deg,var(--panel),var(--bg-2));
+    border-radius:var(--radius);
+    padding:34px 26px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .18s,background .18s,transform .12s;
+  }
+  .drop:hover{border-color:var(--emerald-deep);}
+  .drop:focus-visible{outline:2px solid var(--emerald);outline-offset:3px;}
+  .drop.drag{
+    border-color:var(--emerald);border-style:solid;
+    background:linear-gradient(180deg,rgba(53,208,127,.10),var(--panel));
+    transform:scale(1.006);
+  }
+  .drop .ico{
+    width:46px;height:46px;margin:0 auto 14px;border-radius:13px;
+    display:grid;place-items:center;
+    background:var(--emerald-glow);border:1px solid var(--line);
+    color:var(--emerald);
+  }
+  .drop .ico svg{width:24px;height:24px;}
+  .drop .big{font-family:var(--disp);font-weight:500;font-size:16px;margin-bottom:5px;}
+  .drop .small{color:var(--muted);font-size:13px;}
+  .drop .browse{color:var(--emerald);text-decoration:underline;text-underline-offset:2px;}
+
+  .manifest{
+    display:none;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel-2),var(--panel));
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .manifest.show{display:block;animation:rise .28s ease;}
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+  .mf-top{
+    display:flex;align-items:center;gap:13px;
+    padding:15px 17px;border-bottom:1px solid var(--line-soft);
+  }
+  .mf-file{
+    width:34px;height:34px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;
+    background:var(--emerald);color:#07160D;
+  }
+  .mf-file svg{width:18px;height:18px;}
+  .mf-name{font-weight:600;font-size:13.5px;word-break:break-all;line-height:1.3;}
+  .mf-name .type{color:var(--muted);font-weight:400;}
+  .mf-swap{
+    margin-left:auto;flex:0 0 auto;
+    background:transparent;border:1px solid var(--line);color:var(--muted);
+    font-family:var(--body);font-size:12px;padding:6px 11px;border-radius:8px;cursor:pointer;
+    transition:.15s;
+  }
+  .mf-swap:hover{border-color:var(--emerald-deep);color:var(--text);}
+  .mf-stats{display:grid;grid-template-columns:repeat(3,1fr);}
+  .stat{padding:14px 17px;border-right:1px solid var(--line-soft);}
+  .stat:last-child{border-right:none;}
+  .stat .n{font-family:var(--mono);font-size:19px;font-weight:600;color:var(--emerald);line-height:1;}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:6px;letter-spacing:.03em;}
+
+  .combo{position:relative;}
+  .field{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:9px 44px 9px 10px;
+    min-height:50px;
+    cursor:text;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .field.focused{border-color:var(--emerald);box-shadow:0 0 0 3px var(--emerald-glow);}
+  .chips{display:contents;}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--emerald-glow);border:1px solid var(--emerald-deep);
+    color:var(--text);border-radius:8px;
+    padding:4px 6px 4px 9px;font-size:12.5px;line-height:1.3;
+    max-width:100%;
+  }
+  .chip-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;}
+  .chip-x{
+    display:grid;place-items:center;flex:0 0 auto;
+    width:16px;height:16px;border-radius:4px;border:none;cursor:pointer;
+    background:transparent;color:var(--muted);font-size:14px;line-height:1;padding:0;
+  }
+  .chip-x:hover{background:rgba(0,0,0,.25);color:var(--text);}
+  .combo input{
+    flex:1;min-width:130px;
+    font-family:var(--body);font-size:15px;color:var(--text);
+    background:transparent;border:none;outline:none;padding:4px 0;
+  }
+  .combo input::placeholder{color:var(--muted-2);}
+  .combo .chev{
+    position:absolute;right:14px;top:24px;transform:translateY(-50%);
+    color:var(--muted);pointer-events:none;transition:transform .18s;
+  }
+  .combo.open .chev{transform:translateY(-50%) rotate(180deg);}
+  .combo .clear{
+    position:absolute;right:38px;top:24px;transform:translateY(-50%);
+    background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;
+    display:none;border-radius:6px;
+  }
+  .combo .clear:hover{color:var(--text);}
+  .combo.has-val .clear{display:flex;}
+  .list{
+    position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;
+    max-height:320px;overflow-y:auto;
+    background:var(--panel-2);
+    border:1px solid var(--line);border-radius:12px;
+    padding:5px;
+    box-shadow:0 20px 44px -18px rgba(0,0,0,.7);
+    display:none;
+  }
+  .list.show{display:block;}
+  .listhead{
+    position:sticky;top:-5px;z-index:1;margin:-5px -5px 4px;padding:9px 12px 8px;
+    background:var(--panel-2);border-bottom:1px solid var(--line-soft);
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.03em;color:var(--muted);
+  }
+  .opt{
+    padding:9px 12px;border-radius:8px;font-size:14px;cursor:pointer;
+    display:flex;align-items:center;gap:10px;
+  }
+  .opt-box{
+    flex:0 0 auto;width:16px;height:16px;border-radius:4px;
+    border:1.5px solid var(--line);display:grid;place-items:center;
+    color:transparent;font-size:11px;font-weight:700;
+  }
+  .opt.on .opt-box{background:var(--emerald);border-color:var(--emerald);color:#07160D;}
+  .opt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .opt .cnt{font-family:var(--mono);font-size:11.5px;color:var(--muted);flex:0 0 auto;}
+  .opt:hover,.opt.active{background:var(--emerald-glow);}
+  .opt.active{outline:1px solid var(--emerald-deep);}
+  .opt mark{background:transparent;color:var(--emerald);font-weight:600;}
+  .list .empty{padding:16px 12px;color:var(--muted);font-size:13.5px;text-align:center;}
+
+  .export-row{display:flex;flex-direction:column;gap:12px;margin-top:6px;}
+
+  /* ── date filter ── */
+  .datewrap{position:relative;}
+  .datebtn{
+    width:100%;display:flex;align-items:center;gap:11px;
+    font-family:var(--body);font-size:15px;color:var(--text);
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:13px 14px;cursor:pointer;transition:border-color .15s,box-shadow .15s;
+  }
+  .datebtn:hover{border-color:var(--emerald-deep);}
+  .datebtn:focus-visible{outline:none;border-color:var(--emerald);box-shadow:0 0 0 3px var(--emerald-glow);}
+  .datebtn-ico{color:var(--emerald);display:flex;}
+  .datebtn-label{flex:1;text-align:left;}
+  .datebtn .chev{position:static;transform:none;color:var(--muted);transition:transform .18s;}
+  .datewrap.open .datebtn .chev{transform:rotate(180deg);}
+
+  .calpop{
+    position:absolute;top:calc(100% + 6px);left:0;z-index:40;
+    width:250px;max-width:100%;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;
+    padding:10px;box-shadow:0 22px 48px -18px rgba(0,0,0,.72);
+    display:none;
+  }
+  .calpop.show{display:block;animation:rise .2s ease;}
+  .cal-presets{display:flex;gap:4px;margin-bottom:9px;}
+  .cal-presets button{
+    flex:1;min-width:0;font-family:var(--body);font-size:10.5px;color:var(--muted);
+    background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 3px;cursor:pointer;transition:.14s;
+  }
+  .cal-presets button:hover{border-color:var(--emerald-deep);color:var(--text);}
+  .cal-month{margin-bottom:6px;}
+  .cal-month-name{font-family:var(--disp);font-weight:600;font-size:12px;text-align:center;margin-bottom:6px;color:var(--text);}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+  .cal-dow{font-family:var(--mono);font-size:8.5px;color:var(--muted-2);text-align:center;padding:2px 0;text-transform:uppercase;}
+  .cal-day{
+    aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    font-size:11px;border-radius:6px;cursor:pointer;user-select:none;
+    border:1px solid transparent;transition:background .12s,border-color .12s;color:var(--text);
+  }
+  .cal-day.empty{visibility:hidden;}
+  .cal-day.nodata{color:var(--muted-2);opacity:.35;cursor:default;}
+  .cal-day.sel{background:var(--emerald);color:#07160D;font-weight:600;}
+  .cal-day.avail:not(.sel):hover{border-color:var(--emerald-deep);background:var(--emerald-glow);}
+  .cal-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft);}
+  .cal-count{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.3;}
+  .cal-done{
+    font-family:var(--disp);font-weight:600;font-size:12px;color:#07160D;
+    background:var(--emerald);border:none;border-radius:7px;padding:6px 14px;cursor:pointer;flex:0 0 auto;
+  }
+  .cal-done:hover{background:var(--emerald-deep);}
+  .go{
+    width:100%;
+    font-family:var(--disp);font-weight:600;font-size:16px;letter-spacing:.01em;
+    color:#07160D;
+    background:linear-gradient(150deg,var(--emerald),var(--emerald-deep));
+    border:none;border-radius:13px;padding:16px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:0 12px 30px -12px var(--emerald);
+    transition:transform .1s,box-shadow .18s,opacity .18s;
+  }
+  .go svg{width:18px;height:18px;}
+  .go:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 16px 34px -12px var(--emerald);}
+  .go:active:not(:disabled){transform:translateY(0);}
+  .go:disabled{opacity:.34;cursor:not-allowed;box-shadow:none;background:var(--panel-2);color:var(--muted);}
+  .go:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
+
+  .status{min-height:20px;font-size:13.5px;text-align:center;transition:.2s;line-height:1.5;}
+  .status.ok{color:var(--emerald);}
+  .status.err{color:var(--danger);}
+  .status.warn{color:var(--warn);}
+  .status.muted{color:var(--muted);}
+  .status code{font-family:var(--mono);color:var(--text);background:var(--panel-2);padding:2px 7px;border-radius:5px;font-size:12.5px;}
+
+  .foot{margin-top:30px;color:var(--muted-2);font-size:11.5px;text-align:center;line-height:1.6;}
+  .foot .dot{color:var(--line);margin:0 7px;}
+
+  @media (max-width:520px){
+    h1{font-size:22px;}
+    .mf-stats{grid-template-columns:1fr 1fr;}
+    .stat:nth-child(2){border-right:none;}
+    .stat:nth-child(3){border-top:1px solid var(--line-soft);}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brandbar">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3c-1 3.5-3.5 5-6.5 5.5C7 12 9 14 12 21c3-7 5-9 6.5-12.5C15.5 8 13 6.5 12 3Z" fill="#07160D"/></svg>
+    </div>
+    <div class="txt">
+      <div class="co">Emerald Triangle Cannabis</div>
+      <div class="sub">Brand Report Tool</div>
+    </div>
+  </div>
+
+  <h1>Pull one brand from your <span class="accent">monthly sales</span> report.</h1>
+  <p class="lede">Drop the report your POS exports, pick a brand, and download a clean spreadsheet with just that brand's rows and the columns you keep.</p>
+
+
+  <div class="step" id="step1">
+    <div class="step-label"><span class="step-num">1</span> Load your sales report</div>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Drop your sales report here or click to browse">
+      <div class="ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0 4 4m-4-4-4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      </div>
+      <div class="big">Drop your monthly report here</div>
+      <div class="small">or <span class="browse">browse for a file</span> &nbsp;·&nbsp; .xlsx or .csv</div>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden />
+
+    <div class="manifest" id="manifest">
+      <div class="mf-top">
+        <div class="mf-file" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        </div>
+        <div class="mf-name" id="mfName">—</div>
+        <button class="mf-swap" id="swap">Change file</button>
+      </div>
+      <div class="mf-stats">
+        <div class="stat"><div class="n" id="stRows">—</div><div class="l">Products sold</div></div>
+        <div class="stat"><div class="n" id="stBrands">—</div><div class="l" id="stItemsLabel">Brands found</div></div>
+        <div class="stat"><div class="n" id="stRange">—</div><div class="l">Period</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step locked" id="step2">
+    <div class="step-label"><span class="step-num">2</span> <span id="step2label">Choose brands</span></div>
+    <div class="combo" id="combo">
+      <div class="field" id="field">
+        <span class="chips" id="chips"></span>
+        <input type="text" id="brandInput" placeholder="Type to search brands…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="brandList" />
+      </div>
+      <button class="clear" id="clearBtn" aria-label="Clear all" title="Clear all">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+      <div class="list" id="brandList" role="listbox" aria-multiselectable="true"></div>
+    </div>
+  </div>
+
+  <div class="step locked" id="step3date">
+    <div class="step-label"><span class="step-num">3</span> Choose which dates to include</div>
+    <div class="datewrap" id="datewrap">
+      <button class="datebtn" id="dateBtn" aria-haspopup="dialog" aria-expanded="false">
+        <span class="datebtn-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        </span>
+        <span class="datebtn-label" id="dateLabel">Select dates…</span>
+        <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+      </button>
+      <div class="calpop" id="calPop" role="dialog" aria-label="Choose dates">
+        <div class="cal-presets" id="calPresets">
+          <button data-preset="all">All</button>
+          <button data-preset="weekdays">Weekdays</button>
+          <button data-preset="weekends">Weekends</button>
+          <button data-preset="clear">Clear</button>
+        </div>
+        <div class="cal-months" id="calMonths"></div>
+        <div class="cal-foot">
+          <span class="cal-count" id="calCount">—</span>
+          <button class="cal-done" id="calDone">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step locked" id="step3">
+    <div class="step-label"><span class="step-num">4</span> Export</div>
+    <div class="export-row">
+      <button class="go" id="go" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 20h16"/></svg>
+        <span id="goText">Select a brand to export</span>
+      </button>
+      <div class="status muted" id="status">Your filtered spreadsheet downloads to your usual Downloads folder.</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Runs entirely on this computer — nothing is uploaded anywhere.
+    <span class="dot">·</span> Works offline
+    <span class="dot">·</span> <span id="appver">v__VERSION__</span>
+    <span class="dot">·</span> <span id="updstatus">checking for updates…</span>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════
+//  SELF-UPDATE — runs no matter how this file was opened (even by
+//  double-clicking app.html directly, with no launcher involved).
+//  Checks GitHub for a newer version and loads it in place.
+//  Offline / unreachable / bad download -> keeps running this copy.
+// ══════════════════════════════════════════════════════════════════════
+(function(){
+  "use strict";
+  var VERSION = "__VERSION__";
+  var BASE = "https://raw.githubusercontent.com/madisonhypes/etc-brand-report/main";
+
+  function setStat(txt){
+    var el = document.getElementById("updstatus");
+    if (el) el.textContent = txt;
+  }
+  function vernum(v){
+    var p = String(v).trim().split(".");
+    return (parseInt(p[0],10)||0)*1000000 + (parseInt(p[1],10)||0)*1000 + (parseInt(p[2],10)||0);
+  }
+
+  // If we already swapped in a new version this session, don't loop.
+  if (window.__ETC_SWAPPED) { setStat("updated ✓"); return; }
+
+  // Show where this copy came from, once the swap has happened.
+  if (window.__ETC_CAME_FROM) {
+    setStat("updated from GitHub ✓ (was v" + window.__ETC_CAME_FROM + ")");
+    return;
+  }
+
+  var bust = "?nocache=" + Date.now();
+
+  fetch(BASE + "/version.txt" + bust, { cache: "no-store" })
+    .then(function(r){ return r.ok ? r.text() : null; })
+    .then(function(txt){
+      if (txt === null) { setStat("update check unavailable"); return; }
+      var remote = String(txt).trim();
+      if (!/^\d+\.\d+\.\d+$/.test(remote)) { setStat("up to date"); return; }
+      if (vernum(remote) <= vernum(VERSION)) { setStat("up to date"); return; }
+
+      setStat("downloading v" + remote + "…");
+      return fetch(BASE + "/app.html" + bust, { cache: "no-store" })
+        .then(function(r){ return r.ok ? r.text() : null; })
+        .then(function(html){
+          if (!html || html.length < 100000 || html.indexOf("</html>") === -1) {
+            setStat("update failed — using this copy");
+            return;
+          }
+          // hand the incoming version a note about where it came from
+          window.__ETC_SWAPPED = true;
+          window.__ETC_CAME_FROM = VERSION;
+          try {
+            document.open();
+            document.write(html);
+            document.close();
+          } catch (e) {
+            setStat("update failed — using this copy");
+          }
+        });
+    })
+    .catch(function(){ setStat("offline — using this copy"); });
+})();
+</script>
+<script>__SHEETJS__</script>
+<script>
+(function(){
+  "use strict";
+
+  // ══════════════════════════════════════════════════════════════════
+  //  COLUMNS TO KEEP  — edit this list to change the output spreadsheet.
+  //  Columns appear in the output in exactly this order. Only the ones that
+  //  exist in the file you drop are kept, so this single list serves BOTH
+  //  the product-sales report and the vendor sales report. Matching ignores
+  //  spacing and capitalization ("Product Name" also catches "ProductName").
+  //  An entry can be a list of acceptable spellings — the first one found
+  //  in the file wins (e.g. "Discounted Amount" OR "Discount Amount").
+  // ══════════════════════════════════════════════════════════════════
+  const COLUMNS_TO_KEEP = [
+    "Location",                                       // product sales report
+    "Order ID",                                       // vendor sales report
+    "Order Time",                                     // vendor sales report (date/time)
+    "solddate",                                       // product sales report (date)
+    "Vendor Name",                                    // vendor sales report
+    "Brand Name",                                     // product sales report (optional)
+    "Product Name",                                   // both (also matches "ProductName")
+    "Category",                                       // both
+    "ProductID",                                      // product sales report
+    "Package ID",                                     // vendor sales report
+    "External Package ID",                            // vendor sales report
+    "QuantitySold",                                   // product sales report (quantity)
+    "Total Inventory Sold",                           // vendor sales report (quantity)
+    "Gross Sales",                                    // both
+    "Inventory Cost",                                 // vendor sales report
+    ["Discounted Amount","Discount Amount","Discount"], // discount (either report)
+    "Net Sales"                                       // both
+  ];
+  // Columns allowed to be missing without any warning (report-format specific).
+  // These naturally appear in only one of the two report types.
+  const OPTIONAL_COLUMNS = [
+    "Location","Order ID","Order Time","solddate","Vendor Name","Brand Name",
+    "ProductID","Package ID","External Package ID","QuantitySold",
+    "Total Inventory Sold","Inventory Cost"
+  ];
+  // Row filter: the app matches on the first of these it finds in the file.
+  // Brand Name is preferred; Vendor Name is the fallback when Brand is absent.
+  const FILTER_COLUMNS = ["Brand Name", "Vendor Name"];
+  // Date column used by the calendar filter (first one found wins):
+  const DATE_COLUMNS = ["Order Time", "solddate", "Sold Date", "Order Date", "Sale Date", "Date"];
+  // ══════════════════════════════════════════════════════════════════
+
+  const $ = (id)=>document.getElementById(id);
+  const drop=$("drop"), fileInput=$("file"), manifest=$("manifest"),
+        mfName=$("mfName"), swap=$("swap"),
+        stRows=$("stRows"), stBrands=$("stBrands"), stRange=$("stRange"),
+        stItemsLabel=$("stItemsLabel"), step2label=$("step2label"),
+        step1=$("step1"), step2=$("step2"), step3=$("step3"),
+        combo=$("combo"), brandInput=$("brandInput"), brandList=$("brandList"),
+        clearBtn=$("clearBtn"), go=$("go"), goText=$("goText"), status=$("status"),
+        field=$("field"), chips=$("chips"),
+        step3date=$("step3date"), datewrap=$("datewrap"), dateBtn=$("dateBtn"),
+        dateLabel=$("dateLabel"), calPop=$("calPop"), calMonths=$("calMonths"),
+        calCount=$("calCount"), calPresets=$("calPresets"), calDone=$("calDone");
+
+  let header=[], brandCol=-1, dataRows=[], brands=[], brandCounts={},
+      periodLabel="", periodFile="", selectedBrands=new Set(), activeIdx=-1, filtered=[],
+      filterKind="brand";
+  // date-filter state
+  let dateCol=-1, rowDayKey=[], dayCounts={}, allDays=[], selectedDays=new Set(),
+      monthsList=[], calAnchor=null;
+  const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const pad=n=>String(n).padStart(2,"0");
+
+  const norm = s => String(s==null?"":s).trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  const aliasesOf = e => Array.isArray(e) ? e : [e];
+  const KEEP_FLAT = COLUMNS_TO_KEEP.reduce((a,e)=>a.concat(aliasesOf(e)),[]);
+  const OPT = new Set(OPTIONAL_COLUMNS.map(norm));
+  const noun = () => filterKind==="vendor" ? "vendor" : "brand";
+  const nounCap = () => filterKind==="vendor" ? "Vendor" : "Brand";
+  // header keywords used to locate the real header row (works with or without Brand Name)
+  const KNOWN = new Set(KEEP_FLAT.concat(["Brand Name","Vendor Name","Product Name","ProductName","Gross Sales","Net Sales","Category"]).map(norm));
+
+  function setStatus(msg,cls){ status.className="status "+(cls||"muted"); status.innerHTML=msg; }
+  function fmt(n){ return Number(n).toLocaleString("en-US"); }
+  function safe(s){ return String(s).replace(/[^\w.-]+/g,"_").replace(/^_+|_+$/g,""); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+  // ── file intake ──
+  drop.addEventListener("click",()=>fileInput.click());
+  drop.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();} });
+  swap.addEventListener("click",()=>fileInput.click());
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();drop.classList.add("drag");}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();drop.classList.remove("drag");}));
+  drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) readFile(f); });
+  fileInput.addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); });
+
+  function readFile(file){
+    setStatus("Reading <code>"+esc(file.name)+"</code>…","muted");
+    const r=new FileReader();
+    r.onload=ev=>{ try{ parseWorkbook(new Uint8Array(ev.target.result), file.name); }
+                   catch(err){ console.error(err); fail("Couldn't read that file. Make sure it's the .xlsx or .csv your POS exports."); } };
+    r.onerror=()=>fail("Something went wrong reading the file. Try again.");
+    r.readAsArrayBuffer(file);
+  }
+
+  function fail(msg){
+    manifest.classList.remove("show"); drop.style.display="";
+    step2.classList.add("locked"); step3.classList.add("locked"); step3date.classList.add("locked");
+    step1.classList.remove("done"); resetBrand(); closeCal();
+    setStatus(msg,"err");
+  }
+
+  function parseWorkbook(bytes, filename){
+    const wb=XLSX.read(bytes,{type:"array",cellDates:true});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const grid=XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false,defval:null});
+
+    // locate header row without relying on Brand Name existing
+    let hIdx=-1;
+    for(let i=0;i<Math.min(grid.length,30);i++){
+      const row=grid[i]||[];
+      if(row.filter(c=>KNOWN.has(norm(c))).length>=3){ hIdx=i; break; }
+    }
+    if(hIdx===-1){ // fallback: first wide row
+      for(let i=0;i<Math.min(grid.length,30);i++){
+        const row=grid[i]||[];
+        if(row.filter(c=>c!=null&&String(c).trim()!=="").length>=6){ hIdx=i; break; }
+      }
+    }
+    if(hIdx===-1) return fail("Couldn't find the column header row in this file. Make sure you're dropping the sales report your POS exports.");
+
+    header=(grid[hIdx]||[]).map(c=>c==null?"":c);
+    const width=header.length;
+    // pick the row-filter column: Brand Name if present, else Vendor Name
+    brandCol=-1; filterKind="brand";
+    for(const fc of FILTER_COLUMNS){
+      const idx=header.findIndex(c=>norm(c)===norm(fc));
+      if(idx!==-1){ brandCol=idx; filterKind=norm(fc)==="vendorname"?"vendor":"brand"; break; }
+    }
+
+    // pick the date column for the calendar filter (must actually hold dates)
+    dateCol=-1;
+    for(const dc of DATE_COLUMNS){
+      const idx=header.findIndex(c=>norm(c)===norm(dc));
+      if(idx!==-1){ dateCol=idx; break; }
+    }
+
+    // period from the banner above the header
+    periodLabel=""; periodFile=""; let fromD=null;
+    for(let i=0;i<hIdx;i++){
+      const row=grid[i]||[];
+      for(let c=0;c<row.length;c++){
+        if(String(row[c]==null?"":row[c]).trim().toLowerCase().startsWith("from date"))
+          fromD=findDate(row.slice(c+1))||fromD;
+      }
+    }
+    if(fromD){ const mo=fromD.toLocaleString("en-US",{month:"long"}), yr=fromD.getFullYear();
+               periodLabel=mo.slice(0,3)+" "+yr; periodFile=mo+yr; }
+
+    // data rows, padded to full width
+    dataRows=grid.slice(hIdx+1)
+      .filter(r=>Array.isArray(r)&&r.some(c=>c!=null&&String(c).trim()!==""))
+      .map(r=>{ const row=r.slice(); while(row.length<width) row.push(null); return row; });
+
+    // build the date model for the calendar filter
+    buildDates();
+
+    // manifest header + file stats
+    mfName.innerHTML='<span>'+esc(filename.replace(/\.(xlsx|xls|csv)$/i,""))+'</span> <span class="type">.'+esc(filename.split(".").pop()||"xlsx")+'</span>';
+    stRows.textContent=fmt(dataRows.length);
+    stRange.textContent=periodLabel||"—";
+    drop.style.display="none"; manifest.classList.add("show"); step1.classList.add("done");
+
+    if(brandCol===-1){
+      // neither Brand Name nor Vendor Name — nothing to filter by
+      brands=[]; brandCounts={}; stBrands.textContent="0";
+      stItemsLabel.textContent="Brands found";
+      step2.classList.add("locked"); step3.classList.add("locked"); resetBrand();
+      setStatus("This report has no <code>Brand Name</code> or <code>Vendor Name</code> column, so there's nothing to filter by. Drop a report that includes one, or tell me which column to use.","warn");
+      return;
+    }
+
+    // adapt step 2 to whichever column we're filtering on
+    stItemsLabel.textContent = nounCap()+"s found";
+    step2label.textContent = "Choose "+noun()+"s";
+
+    // unique brands/vendors + counts
+    brandCounts={};
+    for(const r of dataRows){ const b=String(r[brandCol]==null?"":r[brandCol]).trim(); if(b) brandCounts[b]=(brandCounts[b]||0)+1; }
+    brands=Object.keys(brandCounts).sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
+    stBrands.textContent=fmt(brands.length);
+
+    if(!brands.length){ setStatus("Found the report, but the "+nounCap()+" Name column is empty. Is this the right export?","warn"); return; }
+
+    step2.classList.remove("locked");
+    resetBrand();
+
+    // date filter: show + render when the report has a usable date column
+    if(dateCol!==-1 && allDays.length){
+      step3date.classList.remove("locked");
+      renderCalendar();
+      updateDateLabel();
+    } else {
+      step3date.classList.add("locked");
+    }
+
+    // status: how many columns the output will have (only warn if nothing matched)
+    const {resolved}=resolveKeep(header);
+    const via = filterKind==="vendor" ? " Filtering by <code>Vendor Name</code> (no Brand Name column here)." : "";
+    if(!resolved.length){
+      setStatus("Report loaded, but none of the expected columns are in this file — the export will fall back to all "+width+" columns. Pick a "+noun()+" to continue.","warn");
+    } else {
+      setStatus("Report loaded — output will keep "+resolved.length+" columns."+via+" Now pick a "+noun()+".","ok");
+    }
+  }
+
+  function findDate(cells){
+    for(const c of cells){
+      if(c==null) continue;
+      if(c instanceof Date && !isNaN(c)) return c;
+      const m=String(c).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if(m){ const d=new Date(+m[3],+m[1]-1,+m[2]); if(!isNaN(d)) return d; }
+    }
+    return null;
+  }
+
+  // ── date filter engine ──────────────────────────────────────────────
+  // Extract {y,m,d} (m is 1-12) from a cell.
+  // IMPORTANT: SheetJS builds Date objects from Excel's wall-clock time using
+  // the LOCAL timezone (a 6/5 6:36pm sale becomes Fri Jun 05 18:36 local).
+  // So we must read them back with LOCAL getters. Using getUTC* here shifts
+  // any evening sale to the next day west of Greenwich — e.g. in California
+  // every sale after ~5pm landed on the wrong date.
+  function cellDay(v){
+    if(v==null||v==="") return null;
+    if(v instanceof Date && !isNaN(v)) return {y:v.getFullYear(), m:v.getMonth()+1, d:v.getDate()};
+    if(typeof v==="number" && XLSX.SSF && XLSX.SSF.parse_date_code){
+      const o=XLSX.SSF.parse_date_code(v); if(o && o.y) return {y:o.y, m:o.m, d:o.d};
+    }
+    const s=String(v);
+    let m=s.match(/(\d{4})-(\d{2})-(\d{2})/);           if(m) return {y:+m[1], m:+m[2], d:+m[3]};
+    m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);          if(m) return {y:+m[3], m:+m[1], d:+m[2]};
+    return null;
+  }
+  const keyOf=o=>o.y+"-"+pad(o.m)+"-"+pad(o.d);
+
+  function buildDates(){
+    rowDayKey=new Array(dataRows.length).fill(null);
+    dayCounts={}; allDays=[]; monthsList=[]; selectedDays=new Set();
+    if(dateCol===-1) return;
+    let min=null, max=null;
+    for(let i=0;i<dataRows.length;i++){
+      const o=cellDay(dataRows[i][dateCol]);
+      if(!o) continue;
+      const k=keyOf(o);
+      rowDayKey[i]=k;
+      dayCounts[k]=(dayCounts[k]||0)+1;
+      const t=Date.UTC(o.y,o.m-1,o.d);
+      if(min===null||t<min) min=t;
+      if(max===null||t>max) max=t;
+    }
+    allDays=Object.keys(dayCounts).sort();
+    selectedDays=new Set();                  // default: nothing selected — user picks days
+    if(min===null) return;
+    // months spanned (usually one)
+    const a=new Date(min), b=new Date(max);
+    let y=a.getUTCFullYear(), mo=a.getUTCMonth();
+    const ey=b.getUTCFullYear(), em=b.getUTCMonth();
+    while(y<ey || (y===ey && mo<=em)){ monthsList.push({y:y, m:mo}); mo++; if(mo>11){mo=0;y++;} }
+  }
+
+  function renderCalendar(){
+    const dow=["Su","Mo","Tu","We","Th","Fr","Sa"];
+    let html="";
+    for(const {y,m} of monthsList){
+      html+='<div class="cal-month"><div class="cal-month-name">'+MONTHS[m]+" "+y+'</div><div class="cal-grid">';
+      html+=dow.map(d=>'<div class="cal-dow">'+d+'</div>').join("");
+      const first=new Date(Date.UTC(y,m,1)).getUTCDay();
+      const days=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+      for(let i=0;i<first;i++) html+='<div class="cal-day empty"></div>';
+      for(let d=1;d<=days;d++){
+        const k=y+"-"+pad(m+1)+"-"+pad(d);
+        const has=dayCounts[k]>0;
+        const sel=selectedDays.has(k);
+        const cls="cal-day "+(has?"avail":"nodata")+(sel?" sel":"");
+        const title=has?(fmt(dayCounts[k])+" rows"):"no sales";
+        html+='<div class="'+cls+'" data-key="'+k+'" title="'+title+'">'+d+'</div>';
+      }
+      html+='</div></div>';
+    }
+    calMonths.innerHTML=html;
+    updateCalCount();
+  }
+
+  function updateCalCount(){
+    let rows=0; for(const k of selectedDays) rows+=dayCounts[k]||0;
+    calCount.textContent=selectedDays.size+" of "+allDays.length+" days · "+fmt(rows)+" rows";
+  }
+
+  function updateDateLabel(){
+    const total=allDays.length, sel=selectedDays.size;
+    if(sel===0){ dateLabel.textContent="Select dates…"; return; }
+    if(sel===total){ dateLabel.textContent = monthsList.length===1 ? "All of "+MONTHS[monthsList[0].m]+" "+monthsList[0].y : "All dates"; return; }
+    const chosen=allDays.filter(k=>selectedDays.has(k));
+    const iF=allDays.indexOf(chosen[0]), iL=allDays.indexOf(chosen[chosen.length-1]);
+    const contiguous=(iL-iF+1)===sel;
+    if(contiguous && sel>2){
+      const f=chosen[0].split("-"), l=chosen[chosen.length-1].split("-");
+      dateLabel.textContent = MONTHS[+f[1]-1].slice(0,3)+" "+(+f[2])+" – "+MONTHS[+l[1]-1].slice(0,3)+" "+(+l[2]);
+      return;
+    }
+    dateLabel.textContent = formatDayList(chosen);
+  }
+
+  // Compact list of picked days, grouped by month: "May 1, 2, 5 · Jun 3"
+  function formatDayList(keys){
+    const groups={};
+    for(const k of keys){ const [Y,M,D]=k.split("-"); (groups[Y+"-"+M]=groups[Y+"-"+M]||[]).push(+D); }
+    const parts=Object.keys(groups).sort().map(g=>{
+      const M=+g.split("-")[1]; return MONTHS[M-1].slice(0,3)+" "+groups[g].join(", ");
+    });
+    let out=parts.join(" · ");
+    if(keys.length>8 || out.length>36) out=keys.length+" days selected";
+    return out;
+  }
+
+  function toggleDay(k, shift){
+    if(!(dayCounts[k]>0)) return;
+    if(shift && calAnchor){
+      const i1=allDays.indexOf(calAnchor), i2=allDays.indexOf(k);
+      if(i1!==-1 && i2!==-1){
+        const [a,b]=i1<i2?[i1,i2]:[i2,i1];
+        for(let i=a;i<=b;i++) selectedDays.add(allDays[i]);
+      }
+    } else {
+      if(selectedDays.has(k)) selectedDays.delete(k); else selectedDays.add(k);
+      calAnchor=k;
+    }
+    renderCalendar(); updateDateLabel(); updateExport();
+  }
+
+  function applyPreset(p){
+    selectedDays=new Set();
+    if(p==="all"){ allDays.forEach(k=>selectedDays.add(k)); }
+    else if(p==="clear"){ /* empty */ }
+    else if(p==="weekdays"||p==="weekends"){
+      for(const k of allDays){ const [Y,M,D]=k.split("-").map(Number); const wd=new Date(Date.UTC(Y,M-1,D)).getUTCDay();
+        const weekend=(wd===0||wd===6);
+        if(p==="weekends"?weekend:!weekend) selectedDays.add(k);
+      }
+    }
+    calAnchor=null;
+    renderCalendar(); updateDateLabel(); updateExport();
+  }
+
+  function openCal(){ calPop.classList.add("show"); datewrap.classList.add("open"); dateBtn.setAttribute("aria-expanded","true"); }
+  function closeCal(){ calPop.classList.remove("show"); datewrap.classList.remove("open"); dateBtn.setAttribute("aria-expanded","false"); }
+
+  dateBtn.addEventListener("click",e=>{ e.stopPropagation(); if(calPop.classList.contains("show")) closeCal(); else openCal(); });
+  calMonths.addEventListener("click",e=>{ const c=e.target.closest(".cal-day"); if(c&&c.dataset.key) toggleDay(c.dataset.key, e.shiftKey); });
+  calPresets.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) applyPreset(b.dataset.preset); });
+  calDone.addEventListener("click",e=>{ e.stopPropagation(); closeCal(); });
+  calPop.addEventListener("click",e=>e.stopPropagation());
+  document.addEventListener("click",e=>{ if(!datewrap.contains(e.target)) closeCal(); });
+  // ────────────────────────────────────────────────────────────────────
+
+
+  // resolve which keep-columns exist in this header, in keep-list order
+  function resolveKeep(hdr){
+    const hnorm=hdr.map(norm);
+    const resolved=[]; const missing=[];
+    for(const want of COLUMNS_TO_KEEP){
+      const names=aliasesOf(want);
+      let idx=-1;
+      for(const nm of names){ idx=hnorm.indexOf(norm(nm)); if(idx!==-1) break; }
+      if(idx!==-1) resolved.push({label:hdr[idx], idx});
+      else if(!names.some(nm=>OPT.has(norm(nm)))) missing.push(names[0]);
+    }
+    return {resolved, missing};
+  }
+
+  // ── brand/vendor multi-select ──
+  function openList(q){
+    const query=(q==null?brandInput.value:q).trim().toLowerCase();
+    const matches=query?brands.filter(b=>b.toLowerCase().includes(query)):brands.slice();
+    activeIdx=-1;
+    const n=selectedBrands.size;
+    const sel = n ? n+" selected · " : "";
+    const head = query
+      ? '<div class="listhead">'+sel+matches.length+" of "+brands.length+" "+noun()+"s match</div>"
+      : '<div class="listhead">'+sel+"all "+brands.length+" "+noun()+"s · click to add or remove</div>";
+    if(!matches.length){
+      brandList.innerHTML=head+'<div class="empty">No '+noun()+' matches “'+esc(query)+'”.</div>';
+    } else {
+      brandList.innerHTML=head+matches.map((b,i)=>{
+        const on=selectedBrands.has(b);
+        return '<div class="opt'+(on?" on":"")+'" role="option" aria-selected="'+on+'" data-brand="'+esc(b)+'" data-i="'+i+'">'+
+          '<span class="opt-box">✓</span>'+
+          '<span class="opt-name">'+hl(b,query)+'</span>'+
+          '<span class="cnt">'+fmt(brandCounts[b])+' rows</span></div>';
+      }).join("");
+    }
+    brandList.classList.add("show"); combo.classList.add("open"); brandInput.setAttribute("aria-expanded","true");
+  }
+  function closeList(){ brandList.classList.remove("show"); combo.classList.remove("open"); brandInput.setAttribute("aria-expanded","false"); activeIdx=-1; }
+  function hl(text,q){ if(!q) return esc(text); const i=text.toLowerCase().indexOf(q); if(i<0) return esc(text);
+    return esc(text.slice(0,i))+"<mark>"+esc(text.slice(i,i+q.length))+"</mark>"+esc(text.slice(i+q.length)); }
+
+  // chips render in the same order as the master list, so they never jump around
+  function renderChips(){
+    const chosen=brands.filter(b=>selectedBrands.has(b));
+    chips.innerHTML=chosen.map(b=>
+      '<span class="chip" data-brand="'+esc(b)+'">'+
+        '<span class="chip-name">'+esc(b)+'</span>'+
+        '<button class="chip-x" data-remove="'+esc(b)+'" aria-label="Remove '+esc(b)+'" title="Remove">×</button>'+
+      '</span>').join("");
+    combo.classList.toggle("has-val", selectedBrands.size>0);
+    brandInput.placeholder = selectedBrands.size
+      ? "Add another…"
+      : "Type to search "+brands.length+" "+noun()+"s…";
+  }
+
+  field.addEventListener("click",e=>{ if(!e.target.closest(".chip-x")) brandInput.focus(); });
+  brandInput.addEventListener("focus",()=>{ field.classList.add("focused"); if(brands.length) openList(); });
+  brandInput.addEventListener("blur",()=>field.classList.remove("focused"));
+  brandInput.addEventListener("input",()=>openList());
+  brandInput.addEventListener("keydown",e=>{
+    const opts=[...brandList.querySelectorAll(".opt")];
+    if(e.key==="ArrowDown"){ e.preventDefault(); if(!brandList.classList.contains("show"))openList(); activeIdx=Math.min(activeIdx+1,opts.length-1); paint(opts); }
+    else if(e.key==="ArrowUp"){ e.preventDefault(); activeIdx=Math.max(activeIdx-1,0); paint(opts); }
+    else if(e.key==="Enter"){ e.preventDefault(); if(activeIdx>=0&&opts[activeIdx]) toggleBrand(opts[activeIdx].dataset.brand); else tryExact(); }
+    else if(e.key==="Escape"){ closeList(); }
+    else if(e.key==="Backspace" && brandInput.value===""){
+      const chosen=brands.filter(b=>selectedBrands.has(b));
+      if(chosen.length){ toggleBrand(chosen[chosen.length-1]); }
+    }
+  });
+  function paint(opts){ opts.forEach((o,i)=>o.classList.toggle("active",i===activeIdx)); if(opts[activeIdx]) opts[activeIdx].scrollIntoView({block:"nearest"}); }
+
+  brandList.addEventListener("click",e=>{ const o=e.target.closest(".opt"); if(o) toggleBrand(o.dataset.brand); });
+  chips.addEventListener("click",e=>{
+    const x=e.target.closest(".chip-x");
+    if(x){ e.stopPropagation(); toggleBrand(x.dataset.remove); }
+  });
+
+  function tryExact(){ const hit=brands.find(b=>b.toLowerCase()===brandInput.value.trim().toLowerCase()); if(hit) toggleBrand(hit); }
+
+  function toggleBrand(brand){
+    if(!brand) return;
+    if(selectedBrands.has(brand)) selectedBrands.delete(brand);
+    else selectedBrands.add(brand);
+    brandInput.value="";              // clear the search so the next one is easy to find
+    renderChips();
+    updateExport();
+    if(brands.length) openList();     // stay open — they may want several
+    brandInput.focus();
+  }
+
+  clearBtn.addEventListener("click",e=>{ e.stopPropagation(); resetBrand(); brandInput.focus(); openList(); });
+  function resetBrand(){ selectedBrands=new Set(); brandInput.value=""; renderChips(); closeList(); updateExport(); }
+  document.addEventListener("click",e=>{ if(!combo.contains(e.target)) closeList(); });
+
+  // ── date filtering helpers ──
+  function datePass(i){
+    if(dateCol===-1) return true;
+    if(selectedDays.size===allDays.length) return true;   // unfiltered
+    const k=rowDayKey[i];
+    return k!=null && selectedDays.has(k);
+  }
+  function dateSummary(){
+    if(dateCol===-1 || selectedDays.size===allDays.length) return {narrowed:false, phrase:"", tag:""};
+    const sel=selectedDays.size;
+    if(sel===0) return {narrowed:true, empty:true, phrase:"no dates", tag:"nodates"};
+    const chosen=allDays.filter(k=>selectedDays.has(k));
+    const iF=allDays.indexOf(chosen[0]), iL=allDays.indexOf(chosen[chosen.length-1]);
+    const contiguous=(iL-iF+1)===sel;
+    if(contiguous){
+      const f=chosen[0].split("-"), l=chosen[chosen.length-1].split("-");
+      const flS=MONTHS[+f[1]-1].slice(0,3)+(+f[2]), llS=MONTHS[+l[1]-1].slice(0,3)+(+l[2]);
+      if(flS===llS) return {narrowed:true, phrase:MONTHS[+f[1]-1].slice(0,3)+" "+(+f[2]), tag:flS};
+      return {narrowed:true, phrase:MONTHS[+f[1]-1].slice(0,3)+" "+(+f[2])+"–"+MONTHS[+l[1]-1].slice(0,3)+" "+(+l[2]), tag:flS+"-"+llS};
+    }
+    return {narrowed:true, phrase:sel+" days", tag:sel+"days"};
+  }
+
+  // label for the chosen brands/vendors
+  function chosenList(){ return brands.filter(b=>selectedBrands.has(b)); }
+  function brandSummary(){
+    const chosen=chosenList(), n=chosen.length;
+    if(n===0) return {n:0, phrase:"", tag:""};
+    if(n===1) return {n:1, phrase:chosen[0], tag:safe(chosen[0])};
+    if(n===2) return {n:2, phrase:chosen[0]+" + "+chosen[1], tag:safe(chosen[0])+"_and_"+safe(chosen[1])};
+    return {n:n, phrase:n+" "+noun()+"s", tag:n+"_"+nounCap()+"s"};
+  }
+
+  // ── export enable + preview ──
+  function updateExport(){
+    if(selectedBrands.size===0){
+      filtered=[]; go.disabled=true; goText.textContent="Select a "+noun()+" to export";
+      if(brands.length) setStatus("Pick one or more "+noun()+"s from the list above.","muted");
+      return;
+    }
+    filtered=dataRows.filter((r,i)=> selectedBrands.has(String(r[brandCol]==null?"":r[brandCol]).trim()) && datePass(i));
+    const ds=dateSummary(), bs=brandSummary();
+    const {resolved}=resolveKeep(header);
+    const cols=resolved.length||header.length;
+    step3.classList.remove("locked");
+    if(ds.empty || filtered.length===0){
+      go.disabled=true;
+      goText.textContent = ds.empty ? "Select at least one date" : "No rows match";
+      setStatus(ds.empty
+        ? "Now choose your dates in step 3 — tap days on the calendar, or hit All for the whole month."
+        : "No rows for "+esc(bs.phrase)+(ds.narrowed?" in "+esc(ds.phrase):"")+". Try different dates or "+noun()+"s.","warn");
+      return;
+    }
+    go.disabled=false;
+    goText.textContent = bs.n===1
+      ? "Export "+fmt(filtered.length)+" "+chosenList()[0]+" row"+(filtered.length===1?"":"s")
+      : "Export "+fmt(filtered.length)+" row"+(filtered.length===1?"":"s")+" from "+bs.n+" "+noun()+"s";
+    setStatus(fmt(filtered.length)+" row"+(filtered.length===1?"":"s")+" · "+cols+" columns · "+esc(bs.phrase)
+      +(ds.narrowed?" · "+esc(ds.phrase):"")+" — ready to export.","muted");
+  }
+
+  // ── build + download ──
+  go.addEventListener("click",()=>{
+    if(selectedBrands.size===0||!filtered.length) return;
+    try{
+      let {resolved}=resolveKeep(header);
+      const keepIdx = resolved.length ? resolved.map(r=>r.idx) : header.map((_,i)=>i);
+      const outHeader = resolved.length ? resolved.map(r=>r.label) : header.slice();
+      const pick=row=>keepIdx.map(i=>row[i]==null?"":row[i]);
+      const aoa=[outHeader, ...filtered.map(pick)];
+
+      const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true});
+      ws["!cols"]=outHeader.map(h=>({wch:Math.min(Math.max(String(h).length+2,12),42)}));
+      const wb=XLSX.utils.book_new();
+      const bs=brandSummary();
+      const sheetName=(bs.n===1 ? chosenList()[0].slice(0,28) : bs.n+" "+nounCap()+"s")
+                        .replace(/[\\\/\?\*\[\]:]/g,"")||"Selected";
+      XLSX.utils.book_append_sheet(wb,ws,sheetName);
+
+      const ds=dateSummary();
+      const fname=safe(bs.tag)+"_Sales"+(periodFile?"_"+safe(periodFile):"")+(ds.tag?"_"+safe(ds.tag):"")+".xlsx";
+      XLSX.writeFile(wb,fname);
+      setStatus("Saved <code>"+esc(fname)+"</code> — "+fmt(filtered.length)+" rows × "+outHeader.length+" columns"
+        +(bs.n>1?" ("+bs.n+" "+noun()+"s)":"")+(ds.narrowed?", "+esc(ds.phrase):"")+".","ok");
+    }catch(err){ console.error(err); setStatus("Export hit a snag. Try again, or reload the report.","err"); }
+  });
+
+})();
+</script>
+</body>
+</html>
