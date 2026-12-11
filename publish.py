@@ -102,6 +102,16 @@ def main():
         sys.exit("Checks failed - nothing published.")
     if any(l.strip().startswith("skip") for l in tail):
         print("NOTE: the real-report checks were skipped because test-data/ is missing those files on this computer.")
+    d = subprocess.run([sys.executable, str(ROOT / "tests" / "run_dutchie_tests.py")], cwd=ROOT, text=True,
+                       capture_output=True, encoding="utf-8", errors="replace")
+    dtail = [l for l in (d.stdout or "").splitlines() if l.strip()]
+    for line in dtail:
+        if line.lstrip().startswith("FAIL"):
+            print(line)
+    print("Get from Dutchie: " + (dtail[-1] if dtail else "no output"))
+    if d.returncode:
+        print((d.stderr or "").strip()[-2000:])
+        sys.exit("Get from Dutchie checks failed - nothing published.")
 
     # 4. stage only the allow-list
     paths = [p for p in SHIP if (ROOT / p).exists()]
