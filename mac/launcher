@@ -66,12 +66,65 @@ URL="file://${TARGET// /%20}"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 EDGE="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
 BRAVE="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
-if [ -x "$CHROME" ]; then
-  "$CHROME" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
-elif [ -x "$EDGE" ]; then
-  "$EDGE" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
-elif [ -x "$BRAVE" ]; then
-  "$BRAVE" --app="$URL" >/dev/null 2>&1 &
+
+open_plain() {
+  if [ -x "$CHROME" ]; then
+    "$CHROME" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
+  elif [ -x "$EDGE" ]; then
+    "$EDGE" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
+  elif [ -x "$BRAVE" ]; then
+    "$BRAVE" --app="$URL" >/dev/null 2>&1 &
+  else
+    open "$TARGET"
+  fi
+}
+
+# 4. Optional "Get from Dutchie". Only when this Mac has been set up for it once
+#    ("Set up Get from Dutchie.command": Python 3.9+ with the playwright package)
+#    and has Chrome or Edge. The helper then opens the tool itself, in its own
+#    Chrome window. If any piece is missing, or the helper cannot start, the tool
+#    opens the ordinary way, exactly as before.
+HELPER="$BUNDLE_RES/dutchie_helper.py"
+PY=""
+if [ -f "$HELPER" ] && { [ -x "$CHROME" ] || [ -x "$EDGE" ]; }; then
+  CANDIDATES=""
+  # optional override: a file holding the full path of the python3 to use
+  [ -f "$SUPPORT/python-path.txt" ] && CANDIDATES="$(head -n 1 "$SUPPORT/python-path.txt" | tr -d '\r')"
+  CANDIDATES="$CANDIDATES
+/Library/Frameworks/Python.framework/Versions/Current/bin/python3
+/usr/local/bin/python3
+/opt/homebrew/bin/python3"
+  # /usr/bin/python3 is only a placeholder that pops up an installer unless
+  # Apple's command line tools are present, so it is tried only when they are.
+  xcode-select -p >/dev/null 2>&1 && CANDIDATES="$CANDIDATES
+/usr/bin/python3"
+  OLDIFS="$IFS"; IFS='
+'
+  for P in $CANDIDATES; do
+    [ -n "$P" ] && [ -x "$P" ] || continue
+    if "$P" -c 'import sys, playwright; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+      PY="$P"; break
+    fi
+  done
+  IFS="$OLDIFS"
+fi
+
+# ETCBR_DRYRUN=1 prints what would be run instead of running it (for testing)
+if [ -n "$ETCBR_DRYRUN" ]; then
+  echo "TARGET=$TARGET"
+  echo "HELPER_PYTHON=$PY"
+  exit 0
+fi
+
+if [ -n "$PY" ] && [ "$TARGET" = "$LIVE" ]; then
+  STARTED="$(date +%s)"
+  "$PY" "$HELPER" --app "$LIVE" --data-dir "$SUPPORT" > "$SUPPORT/dutchie-helper.log" 2>&1
+  RC=$?
+  # it stays running for as long as the tool window is open; if it gave up
+  # within a few seconds it never opened the tool, so open it the ordinary way
+  if [ "$RC" -ne 0 ] && [ $(( $(date +%s) - STARTED )) -lt 15 ]; then
+    open_plain
+  fi
 else
-  open "$TARGET"
+  open_plain
 fi

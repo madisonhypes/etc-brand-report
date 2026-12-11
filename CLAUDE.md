@@ -29,6 +29,8 @@ short, and show a picture when something visible changes. **Ask before changing 
 | `make_installers.py` | Makes the Windows and Mac zips in `dist/` (git-ignored). |
 | `Emerald Triangle Brand Report.bat`, `icon.ico` | Windows launcher (only opens `app.html`) and icon. |
 | `mac/launcher`, `mac/Info.plist`, `mac/icon.icns` | Pieces of the Mac `.app`. `launcher` must stay executable and LF-only. |
+| `mac/Set up Get from Dutchie.command` | One-time Mac setup for Get from Dutchie. Executable and LF-only too. |
+| `helper/dutchie_helper.py` | The optional Get from Dutchie helper (see its section below). |
 | `old-launcher/*.vbs` | The earlier Windows launcher. Still installed on store computers. Reference only. |
 | `READ ME FIRST.txt`, `READ ME - MAC.txt` | Staff instructions; they go inside the install zips. |
 | `app.html` | BUILT. Never edit by hand. Committed at the top level because it is the release. |
@@ -181,8 +183,27 @@ Tests: `python tests/run_dutchie_tests.py`. They run the real helper against a p
 built inside the test file (same page addresses and buttons, made-up sales) and NEVER touch the
 real Dutchie. Do not add a test that signs in to the real one.
 
-Not done yet: the Mac launcher does not start the helper, and installed launchers only download
-`app.html`, so the helper needs its own one-time install on each computer that wants it.
+First real run (December 2026, Windows): both reports fetched from the real Dutchie with no
+change to the `SEL_*` lines. One thing the pretend Dutchie had hidden: the helper's Chrome catches
+every download, so the tool's own Export never reached Downloads. `keep_tool_exports` now saves
+those to the person's Downloads folder; there is a check for it.
+
+The helper prints each step it takes (never report contents). On a Mac that log is
+`dutchie-helper.log` next to the working copy.
+
+Mac: `make_installers.py` puts the helper inside the `.app` (`Contents/Resources/dutchie_helper.py`)
+and `mac/Set up Get from Dutchie.command` beside it. That one-time setup checks for Chrome and
+Python 3.9+ and adds the `playwright` package. `mac/launcher` starts the helper only when it finds
+a Python that has playwright (and Chrome or Edge); otherwise, or if the helper gives up within a
+few seconds, it opens the tool the ordinary way. `ETCBR_DRYRUN=1` makes the launcher print what it
+would do. NONE OF THE MAC PART HAS BEEN RUN ON A MAC: it was written and dry-run on Windows only.
+Say so when handing the zip over.
+
+The helper is not downloaded by any launcher (they still fetch only `app.html` and `version.txt`),
+so a helper fix reaches a Mac only through a new install zip.
+
+Not done yet: nothing on Windows starts the helper for staff (the `.bat` only opens `app.html`);
+so far it is started by hand with `python helper/dutchie_helper.py --app app.html`.
 
 ## Tests
 

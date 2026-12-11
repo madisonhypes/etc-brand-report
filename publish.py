@@ -36,7 +36,7 @@ SHIP = [
     "build.py", "publish.py", "make_installers.py", "tests/run_tests.py",
     "helper/dutchie_helper.py", "tests/run_dutchie_tests.py",
     "Emerald Triangle Brand Report.bat", "icon.ico",
-    "mac/launcher", "mac/Info.plist", "mac/icon.icns",
+    "mac/launcher", "mac/Info.plist", "mac/icon.icns", "mac/Set up Get from Dutchie.command",
     "old-launcher/Emerald Triangle Brand Report.vbs",
     "READ ME FIRST.txt", "READ ME - MAC.txt", "README.md", "CLAUDE.md",
     ".gitignore", ".gitattributes",
@@ -121,6 +121,7 @@ def main():
     git("reset", "-q")
     git("add", "--", *paths)
     git("update-index", "--chmod=+x", "mac/launcher", check=False)      # the Mac launcher must stay executable
+    git("update-index", "--chmod=+x", "mac/Set up Get from Dutchie.command", check=False)
     staged = [l.strip().strip('"') for l in git("diff", "--cached", "--name-only").stdout.splitlines() if l.strip()]
     stray = [s for s in staged if s not in set(paths) or NEVER.search(s)]
     if stray:

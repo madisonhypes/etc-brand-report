@@ -14,6 +14,8 @@ Writes into dist/ (git-ignored):
   Emerald Triangle Brand Report (Mac).zip
       Emerald Triangle Brand Report (Mac)/
           Emerald Triangle Brand Report.app     built from mac/ + the current app.html
+                                                (+ the Dutchie helper, used only on a Mac set up for it)
+          Set up Get from Dutchie.command       optional one-time setup for Get from Dutchie
           READ ME - MAC.txt
 
 The Mac launcher is stored in the zip marked as executable; without that the app
@@ -71,6 +73,12 @@ def main():
     launcher = need("mac/launcher")
     if b"\r" in launcher or not launcher.startswith(b"#!/bin/bash"):
         sys.exit("mac/launcher is damaged (it must start with #!/bin/bash and have no Windows line endings)")
+    setup = need("mac/Set up Get from Dutchie.command")
+    if b"\r" in setup or not setup.startswith(b"#!/bin/bash"):
+        sys.exit("mac/Set up Get from Dutchie.command is damaged (it must start with #!/bin/bash and have no Windows line endings)")
+    helper = need("helper/dutchie_helper.py")
+    if b"\r" in helper:
+        sys.exit("helper/dutchie_helper.py has Windows line endings")
     plist = need("mac/Info.plist").decode("utf-8")
     if plist.count("__VERSION__") != 2:
         sys.exit("mac/Info.plist must hold __VERSION__ twice")
@@ -84,13 +92,16 @@ def main():
         add(z, appdir + "Contents/Resources/app.html", app)
         add(z, appdir + "Contents/Resources/version.txt", version.encode("ascii"))
         add(z, appdir + "Contents/Resources/icon.icns", need("mac/icon.icns"))
+        add(z, appdir + "Contents/Resources/dutchie_helper.py", helper)
+        add(z, top + "Set up Get from Dutchie.command", setup, mode=0o755)
         add(z, top + "READ ME - MAC.txt", need("READ ME - MAC.txt"))
 
     # ── prove what was made ──
     with zipfile.ZipFile(mac) as z:
-        info = z.getinfo(NAME + " (Mac)/" + NAME + ".app/Contents/MacOS/launcher")
-        if not (info.external_attr >> 16) & 0o111:
-            sys.exit("the Mac launcher lost its executable mark - do not hand this zip out")
+        for inside in (NAME + ".app/Contents/MacOS/launcher", "Set up Get from Dutchie.command"):
+            info = z.getinfo(NAME + " (Mac)/" + inside)
+            if not (info.external_attr >> 16) & 0o111:
+                sys.exit("%s lost its executable mark in the Mac zip - do not hand this zip out" % inside)
         if z.read(NAME + " (Mac)/" + NAME + ".app/Contents/Resources/app.html") != app:
             sys.exit("the Mac zip holds the wrong app.html")
     with zipfile.ZipFile(win) as z:
