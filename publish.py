@@ -35,7 +35,7 @@ SHIP = [
     "app.template.html", "build-assets/xlsx.full.min.js",        # the source
     "build.py", "publish.py", "make_installers.py", "tests/run_tests.py",
     "helper/dutchie_helper.py", "tests/run_dutchie_tests.py",
-    "Emerald Triangle Brand Report.bat", "icon.ico",
+    "Emerald Triangle Brand Report.bat", "Set up Get from Dutchie.bat", "icon.ico",
     "mac/launcher", "mac/Info.plist", "mac/icon.icns", "mac/Set up Get from Dutchie.command",
     "old-launcher/Emerald Triangle Brand Report.vbs",
     "READ ME FIRST.txt", "READ ME - MAC.txt", "README.md", "CLAUDE.md",

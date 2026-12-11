@@ -145,6 +145,43 @@ async def save_to_downloads(download, folder=None):
             pass
 
 
+_lock_handle = None
+
+
+def only_one(data_dir):
+    """True if this is the only helper running for this folder. A second copy would
+    fight the first over the browser profile, so it steps aside instead."""
+    global _lock_handle
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        f = open(data_dir / "dutchie-helper.lock", "a+")
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _lock_handle = f                      # held until this program ends
+        return True
+    except OSError:
+        return False
+    except Exception:
+        return True                           # cannot tell: carry on as before
+
+
+def open_plain(app):
+    """Open the tool the ordinary way, without Get from Dutchie."""
+    try:
+        if os.name == "nt":
+            os.startfile(str(app))
+        else:
+            import webbrowser
+            webbrowser.open(pathlib.Path(app).resolve().as_uri())
+    except Exception:
+        pass
+
+
 def parse_day(text, what):
     try:
         return dt.datetime.strptime(str(text), "%Y-%m-%d").date()
@@ -457,6 +494,9 @@ async def run(args):
         else:
             print("Cannot find the Brand Report Tool page at %s" % app)
             return 2
+    if not only_one(data_dir):
+        log("The tool is already open with Get from Dutchie; not starting a second one.")
+        return 0
     app_url = app.resolve().as_uri()
     profile = data_dir / "dutchie-profile"
     profile.mkdir(parents=True, exist_ok=True)
@@ -474,7 +514,10 @@ async def run(args):
             except Exception as e:
                 last = e
         if context is None:
-            print("Could not start Chrome or Edge: %s" % last)
+            log("Could not start Chrome or Edge: %s" % last)
+            shutil.rmtree(downloads, ignore_errors=True)
+            if args.plain_on_failure:
+                open_plain(app)
             return 3
 
         dutchie = Dutchie(context, data_dir, Options(base=args.base))
@@ -504,17 +547,38 @@ async def run(args):
 
 
 def main():
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
     ap = argparse.ArgumentParser(description="Brand Report Tool with Get from Dutchie")
     ap.add_argument("--app", help="the tool page to open (default: the installed copy)")
     ap.add_argument("--data-dir", help="where the browser profile and sign-in are kept")
     ap.add_argument("--base", default=BASE, help="Dutchie backoffice address")
     ap.add_argument("--channel", help="chrome or msedge (default: try both)")
     ap.add_argument("--self-test", action="store_true", help="open, check the button is wired up, close")
-    sys.exit(asyncio.run(run(ap.parse_args())))
+    ap.add_argument("--log", action="store_true", help="write the step log to dutchie-helper.log in the data folder")
+    ap.add_argument("--plain-on-failure", action="store_true", help="if the helper cannot start, open the tool the ordinary way")
+    args = ap.parse_args()
+    if args.log:                      # started from an icon there is no window to print to
+        try:
+            folder = pathlib.Path(args.data_dir) if args.data_dir else default_data_dir()
+            folder.mkdir(parents=True, exist_ok=True)
+            sys.stdout = sys.stderr = open(folder / "dutchie-helper.log", "w", encoding="utf-8", buffering=1)
+        except OSError:
+            pass
+    if sys.stdout is None:            # pythonw without --log
+        sys.stdout = sys.stderr = open(os.devnull, "w")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    began = time.monotonic()
+    try:
+        code = asyncio.run(run(args))
+    except Exception:
+        log("The helper stopped:\n" + traceback.format_exc())
+        code = 1
+        # only when it never got going; a tool that was open for a while is not reopened
+        if args.plain_on_failure and args.app and time.monotonic() - began < 20:
+            open_plain(args.app)
+    sys.exit(code)
 
 
 if __name__ == "__main__":

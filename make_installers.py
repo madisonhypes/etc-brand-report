@@ -10,6 +10,8 @@ Writes into dist/ (git-ignored):
       Emerald Triangle Brand Report/
           Emerald Triangle Brand Report.bat     the launcher (what staff click)
           app.html  version.txt  icon.ico  READ ME FIRST.txt
+          dutchie_helper.py                     the Dutchie helper (used only on a computer set up for it)
+          Set up Get from Dutchie.bat           optional one-time setup for Get from Dutchie
 
   Emerald Triangle Brand Report (Mac).zip
       Emerald Triangle Brand Report (Mac)/
@@ -67,6 +69,8 @@ def main():
         add(z, top + "version.txt", version.encode("ascii"))
         add(z, top + "icon.ico", need("icon.ico"))
         add(z, top + "READ ME FIRST.txt", need("READ ME FIRST.txt"))
+        add(z, top + "dutchie_helper.py", need("helper/dutchie_helper.py"))
+        add(z, top + "Set up Get from Dutchie.bat", need("Set up Get from Dutchie.bat"))
 
     # ── Mac ──
     mac = DIST / (NAME + " (Mac).zip")

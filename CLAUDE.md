@@ -27,7 +27,8 @@ short, and show a picture when something visible changes. **Ask before changing 
 | `tests/run_tests.py` | The checks. Headless Chromium through Playwright, three time zones. |
 | `publish.py` | Build, test, commit, push. The only way a release goes out. |
 | `make_installers.py` | Makes the Windows and Mac zips in `dist/` (git-ignored). |
-| `Emerald Triangle Brand Report.bat`, `icon.ico` | Windows launcher (only opens `app.html`) and icon. |
+| `Emerald Triangle Brand Report.bat`, `icon.ico` | Windows launcher (opens `app.html`, through the Dutchie helper when that is set up) and icon. |
+| `Set up Get from Dutchie.bat` | One-time Windows setup for Get from Dutchie. CRLF on purpose, like the launcher. |
 | `mac/launcher`, `mac/Info.plist`, `mac/icon.icns` | Pieces of the Mac `.app`. `launcher` must stay executable and LF-only. |
 | `mac/Set up Get from Dutchie.command` | One-time Mac setup for Get from Dutchie. Executable and LF-only too. |
 | `helper/dutchie_helper.py` | The optional Get from Dutchie helper (see its section below). |
@@ -68,7 +69,8 @@ Three kinds of copies are out there. All of them read the same two files:
   `%LocalAppData%\EmeraldTriangleBrandReport\`.
 - **Mac `.app`**: the bash script at `Contents/MacOS/launcher` does the same; working copy in
   `~/Library/Application Support/EmeraldTriangleBrandReport/`.
-- **New Windows `.bat` launcher**: only opens the `app.html` beside it. The app updates itself.
+- **New Windows `.bat` launcher**: only opens the `app.html` beside it (through the Dutchie helper
+  when that is set up). It downloads nothing. The app updates itself.
 - **The app itself** (every copy, however opened): the first `<script>` block checks on load
   and switches the new page in with `document.open(); document.write(html)`. It asks both
   raw.githubusercontent.com (can lag 5 minutes and ignores `?nocache`) and the GitHub API
@@ -202,8 +204,15 @@ Say so when handing the zip over.
 The helper is not downloaded by any launcher (they still fetch only `app.html` and `version.txt`),
 so a helper fix reaches a Mac only through a new install zip.
 
-Not done yet: nothing on Windows starts the helper for staff (the `.bat` only opens `app.html`);
-so far it is started by hand with `python helper/dutchie_helper.py --app app.html`.
+Windows: the `.bat` launcher starts the helper when `dutchie_helper.py` sits beside it, Chrome or
+Edge is installed, and `py -3` or `python` is 3.9+ with playwright (`Set up Get from Dutchie.bat`
+does that one-time setup). It runs it windowless (`pythonw`) with `--log --plain-on-failure`; the
+step log is `dutchie-helper.log` in `%LocalAppData%\EmeraldTriangleBrandReport\`. Otherwise it
+opens `app.html` as before. The old `.vbs` launcher cannot start the helper: a computer that wants
+Get from Dutchie needs the new folder from the Windows zip.
+
+A second helper for the same folder steps aside (`only_one`, a lock file), so a second click on
+the icon while the tool is open does nothing.
 
 ## Tests
 

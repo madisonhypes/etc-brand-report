@@ -13,8 +13,8 @@ WHAT EACH FILE DOES
 ------------------------------------------------------------
 
   Emerald Triangle Brand Report.bat   THE LAUNCHER. This is what you click.
-                                      All it does is open app.html in its own
-                                      window. It never downloads anything.
+                                      It opens app.html in its own window.
+                                      It never downloads anything.
 
   app.html                            THE PROGRAM. It checks for a newer
                                       version every time it opens and switches
@@ -23,6 +23,11 @@ WHAT EACH FILE DOES
   version.txt                         Says which version this app.html is.
 
   icon.ico                            The emerald leaf picture, for a shortcut.
+
+  dutchie_helper.py                   Optional. Lets the program fetch the
+  Set up Get from Dutchie.bat         reports from Dutchie for you. See
+                                      GET FROM DUTCHIE below. Leave them in
+                                      the folder even if you do not use them.
 
 
 ------------------------------------------------------------
@@ -43,7 +48,8 @@ INSTALL  (one time, about a minute)
    Or, while the program is open, right-click its icon on the taskbar and
    choose "Pin to taskbar".
 
-You need Google Chrome or Microsoft Edge. Nothing else to install.
+You need Google Chrome or Microsoft Edge. Nothing else to install
+(unless you want Get from Dutchie, below).
 
 
 ------------------------------------------------------------
@@ -82,6 +88,48 @@ USING THE PROGRAM
    or use All / Weekdays / Weekends / Clear. Nothing is chosen until you pick.
 5. Click Export. The spreadsheet saves to your Downloads folder, named for
    what you picked.
+
+
+------------------------------------------------------------
+GET FROM DUTCHIE  (optional, one-time setup)
+------------------------------------------------------------
+
+The program can fetch the sales reports from Dutchie for you, so you do not
+have to export them by hand. This needs a one-time setup on this computer.
+Skip it and the program works exactly as described above.
+
+Setup:
+
+1. Double-click "Set up Get from Dutchie.bat" in this folder.
+   If Windows warns you: click "More info", then "Run anyway".
+
+2. A black window opens and checks three things: Chrome, Python, and one
+   Python add-on. If Python is missing it opens the Python download page:
+   click the Download button, run what it downloads, tick
+   "Add python.exe to PATH" on its first screen, click Install Now, then
+   double-click the setup file again.
+
+3. When it says "All set", close the program if it is open and open it
+   again with the same launcher or Desktop icon as always.
+
+Using it:
+
+1. A "Get from Dutchie" box shows under the drop area. Pick the From and To
+   dates and click Get from Dutchie.
+2. The first time (and again every 7 days) a Dutchie window opens: sign in
+   there yourself. The program never sees or keeps your password.
+3. Leave the windows alone while it works. It opens the two reports, sets
+   the dates, clicks Run and Export, and loads both into the program.
+4. Pick brands or vendors and days, and Export, as usual. The spreadsheet
+   saves to your Downloads folder.
+
+If it ever says "export it by hand", do that: export from Dutchie the old
+way and drag the file in. Dragging a file in always works.
+
+"Sign out of Dutchie" in that box makes this computer forget the sign-in.
+
+Get from Dutchie needs this newer folder (the one with the .bat launcher).
+The older .vbs launcher cannot start it.
 
 
 ------------------------------------------------------------
