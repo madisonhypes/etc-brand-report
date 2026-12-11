@@ -1,0 +1,102 @@
+EMERALD TRIANGLE BRAND REPORT TOOL  (Windows)
+=============================================
+
+Takes a sales report from the POS and gives you back a clean spreadsheet for
+the brands or vendors you pick: only the columns that matter, and only the
+days you choose.
+
+Your sales data never leaves this computer. Nothing is uploaded anywhere.
+
+
+------------------------------------------------------------
+WHAT EACH FILE DOES
+------------------------------------------------------------
+
+  Emerald Triangle Brand Report.bat   THE LAUNCHER. This is what you click.
+                                      All it does is open app.html in its own
+                                      window. It never downloads anything.
+
+  app.html                            THE PROGRAM. It checks for a newer
+                                      version every time it opens and switches
+                                      to it by itself.
+
+  version.txt                         Says which version this app.html is.
+
+  icon.ico                            The emerald leaf picture, for a shortcut.
+
+
+------------------------------------------------------------
+INSTALL  (one time, about a minute)
+------------------------------------------------------------
+
+1. Put THIS WHOLE FOLDER somewhere permanent. Documents is a good spot.
+   Keep the files together: the launcher looks for app.html next to it.
+
+2. Double-click  "Emerald Triangle Brand Report.bat".
+   If Windows warns you the first time: click "More info", then "Run anyway".
+
+3. For a Desktop icon: right-click "Emerald Triangle Brand Report.bat"
+       > Show more options > Send to > Desktop (create shortcut)
+   For the leaf picture: right-click the new shortcut > Properties
+       > Change Icon > Browse > pick icon.ico from this folder > OK > OK
+
+   Or, while the program is open, right-click its icon on the taskbar and
+   choose "Pin to taskbar".
+
+You need Google Chrome or Microsoft Edge. Nothing else to install.
+
+
+------------------------------------------------------------
+UPDATES HAPPEN BY THEMSELVES
+------------------------------------------------------------
+
+Every time the program opens it looks for a newer version and switches to
+it on the spot. You never reinstall and never download anything by hand.
+
+No internet? It opens normally with the version it already has.
+A download that arrives damaged is thrown away and the working version
+keeps running.
+
+Look at the bottom of the window. It shows the version and what happened:
+
+      checking for updates...        still looking
+      up to date                     you have the newest
+      downloading v1.2.3...          an update is coming in
+      updated from GitHub            it just updated
+      offline - using this copy      no internet; running what you have
+
+"Check for update" next to it looks again right now. If you already have a
+report loaded, it shows "Update to v..." and waits for your click, because
+switching clears the loaded report (just drop it in again afterwards).
+
+
+------------------------------------------------------------
+USING THE PROGRAM
+------------------------------------------------------------
+
+1. Open it.
+2. Drag the sales report (.xlsx or .csv) onto the drop area.
+3. Pick one or more brands. If the report has no Brand Name column it
+   offers vendors instead. Type to narrow the list.
+4. Choose your dates: click days on the calendar, shift-click for a range,
+   or use All / Weekdays / Weekends / Clear. Nothing is chosen until you pick.
+5. Click Export. The spreadsheet saves to your Downloads folder, named for
+   what you picked.
+
+
+------------------------------------------------------------
+IF YOU HAVE THE OLDER VERSION OF THIS FOLDER
+------------------------------------------------------------
+
+The older folder has "Emerald Triangle Brand Report.vbs" instead of the .bat.
+It still works and still updates itself. You do not have to change anything.
+If a virus scanner ever blocks the .vbs, replace the folder with this one.
+
+
+------------------------------------------------------------
+IF SOMETHING LOOKS WRONG
+------------------------------------------------------------
+
+Note the version at the bottom of the window, which report you dropped in,
+and which brands and dates you picked. If a number does not match the POS,
+say so right away.

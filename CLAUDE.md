@@ -1,0 +1,162 @@
+# Emerald Triangle Brand Report Tool: notes for Claude
+
+Read this before changing anything. This repo is PUBLIC: keep personal names, email
+addresses and details of any one computer out of every file here, this one included.
+
+## What this is
+
+A single-file HTML tool for Emerald Triangle Cannabis. An employee drags in a Dutchie POS
+sales export (.xlsx or .csv), picks one or more brands or vendors, picks days on a calendar,
+and gets a filtered .xlsx in Downloads. Everything runs on their computer. Sales data is
+never uploaded.
+
+GitHub: `madisonhypes/etc-brand-report`, branch `main`, public.
+
+The owner is not a programmer. Use plain language, keep anything they must do by hand
+short, and show a picture when something visible changes. **Ask before changing the look**
+(dark emerald theme, leaf icon).
+
+## Layout
+
+| File | What it is |
+|---|---|
+| `app.template.html` | The source: page, self-update block, app code. Edit this. |
+| `build-assets/xlsx.full.min.js` | SheetJS, npm `xlsx` 0.18.5 `dist/xlsx.full.min.js`, taken byte-for-byte out of release 1.2.0. |
+| `version.txt` | The one place the version is typed. Three numbers, no trailing newline. |
+| `build.py` | Builds `app.html`; stamps the version into both spots in the page. |
+| `tests/run_tests.py` | The checks. Headless Chromium through Playwright, three time zones. |
+| `publish.py` | Build, test, commit, push. The only way a release goes out. |
+| `make_installers.py` | Makes the Windows and Mac zips in `dist/` (git-ignored). |
+| `Emerald Triangle Brand Report.bat`, `icon.ico` | Windows launcher (only opens `app.html`) and icon. |
+| `mac/launcher`, `mac/Info.plist`, `mac/icon.icns` | Pieces of the Mac `.app`. `launcher` must stay executable and LF-only. |
+| `old-launcher/*.vbs` | The earlier Windows launcher. Still installed on store computers. Reference only. |
+| `READ ME FIRST.txt`, `READ ME - MAC.txt` | Staff instructions; they go inside the install zips. |
+| `app.html` | BUILT. Never edit by hand. Committed at the top level because it is the release. |
+| `test-data/` | Git-ignored. The only place a real sales report may ever be put. |
+
+## The seven rules. Copies are installed on store computers and their launchers cannot be changed from here.
+
+1. `app.html` and `version.txt` stay at the top level of `main` with exactly those names.
+2. The repo stays public. The launchers download without a login.
+3. `app.html` stays one self-contained file, over 100,000 bytes, containing `</html>`.
+4. `version.txt` holds only a three-part number and goes UP on every release, or no
+   computer downloads anything.
+5. The version lives in three places that must match: `version.txt`, `var VERSION` in the
+   self-update block, and the `<span id="appver">` text. `build.py` sets the last two from
+   the first. Never type a version into the template; keep the `__VERSION__` markers.
+6. Pushing to `main` IS the release to every store computer. Never push a half-finished
+   `app.html`. Work on a branch or leave commits unpushed; release only with `publish.py`,
+   which refuses unless every check passes.
+7. Never commit sales reports or exports. `.gitignore` blocks `test-data/`, `*.xlsx`,
+   `*.xls`, `*.csv` and `*.zip`; `publish.py` sends only its `SHIP` list. Do not weaken either.
+
+`.gitattributes` holds `* -text` so Git never rewrites line endings. Without it a Windows
+checkout turns `app.html` into a different file from the one on GitHub. Source files use LF;
+`build.py` stops if the built page contains a carriage return. (The `.bat` uses CRLF on purpose.)
+
+## How installed copies update
+
+Three kinds of copies are out there. All of them read the same two files:
+`https://raw.githubusercontent.com/madisonhypes/etc-brand-report/main/version.txt` and
+`.../app.html`.
+
+- **Old Windows `.vbs` launcher** (most store computers): on each launch it compares
+  versions, downloads `app.html` if GitHub's is higher, accepts it only if it is over
+  100,000 bytes and contains `</html>`, and keeps the working copy in
+  `%LocalAppData%\EmeraldTriangleBrandReport\`.
+- **Mac `.app`**: the bash script at `Contents/MacOS/launcher` does the same; working copy in
+  `~/Library/Application Support/EmeraldTriangleBrandReport/`.
+- **New Windows `.bat` launcher**: only opens the `app.html` beside it. The app updates itself.
+- **The app itself** (every copy, however opened): the first `<script>` block checks on load
+  and switches the new page in with `document.open(); document.write(html)`. It asks both
+  raw.githubusercontent.com (can lag 5 minutes and ignores `?nocache`) and the GitHub API
+  (`api.github.com/repos/.../contents/...` with `Accept: application/vnd.github.raw`, never
+  cached, no 1 MB limit), takes the higher version, and accepts a download only if it is
+  whole and really is the newer version. The footer has a "Check for update" button. With a
+  report loaded it offers "Update to vX" instead of switching, so nobody loses their place.
+
+Things that follow from this:
+
+- The app code runs inside function wrappers. Keep it that way: a page that is written in over
+  an older one shares its window, and a top-level `const` or `let` would collide.
+- An older page hands the new one `window.__ETC_SWAPPED` and `window.__ETC_CAME_FROM`. The new
+  page must not auto-check again when it sees them (no loops).
+- The unauthenticated GitHub API allows 60 requests an hour per internet address. One check
+  uses one or two. If it refuses, the raw address still works; keep both.
+- If the update flow ever has to change (other file names, GitHub Releases, a manifest), do
+  not switch over. Tell the owner and propose a way that keeps the old address working.
+
+## How to make a change
+
+1. Work on a branch. Edit `app.template.html`.
+2. Raise the number in `version.txt` (no trailing newline).
+3. `python tests/run_tests.py` (add `--quick` while working; run the full set before release).
+4. Show the owner a picture if anything visible changed.
+5. `python publish.py "what changed"`. It builds, runs every check, refuses if the version did
+   not go up or GitHub has commits this folder lacks, stages only the `SHIP` list, commits with
+   the account's noreply address, pushes to `main`, and confirms GitHub shows the new version.
+   The owner asked for releases to go to GitHub this way without a hand upload. `--check` shows
+   what would be sent and sends nothing.
+6. `python make_installers.py` when fresh install zips are wanted. Existing computers do not
+   need them. The Mac zip cannot be tried on Windows: say so when handing it over.
+
+A new file that should be on GitHub must be added to `SHIP` in `publish.py`.
+
+## Behaviour to keep
+
+- **Header row**: Dutchie exports have a 4-row banner and the header on row 5, but the app
+  finds the header by scanning the first 30 rows for a row with at least 3 known column
+  names. Column matching ignores case, spaces and punctuation.
+- **Filter column**: Brand Name if present, otherwise Vendor Name. Labels switch to match.
+- **Columns kept**, in this order, only those present in the file: Location, Order ID,
+  Order Time, solddate, Vendor Name, Brand Name, Product Name, Category, ProductID,
+  Package ID, External Package ID, QuantitySold, Total Inventory Sold, Gross Sales,
+  Inventory Cost, Discounted Amount (also "Discount Amount" or "Discount"), Net Sales.
+- **Picker**: multi-select with removable chips, type-to-search, row count beside each name,
+  every unique name from the file listed.
+- **Calendar**: the date column is the first found of Order Time, solddate, Sold Date,
+  Order Date, Sale Date, Date. Small (about 250 px), starts with nothing selected, click
+  toggles a day, shift-click selects a range, All / Weekdays / Weekends / Clear, and the
+  button shows the days picked. Export is disabled until a day is picked.
+- **Export**: one sheet, original row order, kept columns only. File name is
+  `<Name>_Sales_<MonthYear>_<dates>.xlsx`; two names become `A_and_B`; three or more become
+  `3_Vendors` (or `3_Brands`).
+- **Look**: dark emerald theme with a leaf icon. Ask before changing it.
+
+## THE BUG THAT MUST NEVER COME BACK
+
+SheetJS (`cellDates: true`) builds dates in the computer's LOCAL time, so `cellDay()` must
+read them with `getFullYear()`, `getMonth()`, `getDate()`. An early version used the UTC
+getters, and in California every sale after about 5 PM landed on the next day. It was
+invisible on a machine set to UTC.
+
+The tests run every date check in America/Los_Angeles, UTC and Pacific/Auckland by setting
+the browser's time zone, so they do not depend on the computer's clock. Putting the UTC
+getters back makes them fail in Los Angeles and Auckland and pass in UTC, which is exactly
+how the bug hid. Never drop Los Angeles from `ZONES`, and never test dates in one zone only.
+
+(The `getUTC...` calls in `buildDates`, `renderCalendar` and `applyPreset` are fine: they do
+calendar arithmetic on year/month/day numbers the app built itself with `Date.UTC`, not on
+dates read from the file.)
+
+## Tests
+
+`python tests/run_tests.py` builds the source to a temporary file and, in each time zone,
+loads made-up reports and clicks through the app like an employee: header detection, brand
+or vendor wording, picker, calendar, day bucketing, daylight-saving days, csv, export
+contents, file names, offline. Then the self-update tests (pretend GitHub answers; includes
+the real 1.2.0 release switching itself to the new build), then the real-report checks.
+
+`--app FILE` runs the behaviour tests against any other `app.html`. The released 1.2.0
+passes them, and `python build.py` at version 1.2.0 on commit `35e2ab0` reproduces the
+released 1.2.0 byte-for-byte, which is the proof the rebuilt source matches what was lost.
+
+### Real-report regression checks (not finished)
+
+They need three files in `test-data/`, which the owner supplies and which must never be
+committed: `JUNE-SALES-REPORT-TOTAL.xlsx` (a real June export),
+`sunderstorm-report-real.xlsx` (the correct answer, made by hand) and `program-report.xlsx`
+(the wrong output from the old bug). Known so far, with the June file under
+America/Los_Angeles: header on row 5, 25 columns, 18,408 rows. The owner's list of expected
+numbers was cut off after that; ask for the rest and add the checks to `REAL` in
+`tests/run_tests.py`. Until the files are present those checks report "skip".

@@ -314,6 +314,10 @@
 
   .foot{margin-top:30px;color:var(--muted-2);font-size:11.5px;text-align:center;line-height:1.6;}
   .foot .dot{color:var(--line);margin:0 7px;}
+  .foot .updbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+  .foot .updbtn:hover{color:var(--emerald);}
+  .foot .updbtn:disabled{cursor:default;text-decoration:none;opacity:.7;}
+  .foot .updbtn.ready{color:var(--emerald);font-weight:600;}
 
   @media (max-width:520px){
     h1{font-size:22px;}
@@ -424,8 +428,9 @@
   <div class="foot">
     Runs entirely on this computer — nothing is uploaded anywhere.
     <span class="dot">·</span> Works offline
-    <span class="dot">·</span> <span id="appver">v1.2.0</span>
+    <br><span id="appver">v1.2.1</span>
     <span class="dot">·</span> <span id="updstatus">checking for updates…</span>
+    <span class="dot">·</span> <button type="button" class="updbtn" id="updbtn" title="Look on GitHub for a newer version and switch to it">Check for update</button>
   </div>
 
 </div>
@@ -436,61 +441,142 @@
 //  double-clicking app.html directly, with no launcher involved).
 //  Checks GitHub for a newer version and loads it in place.
 //  Offline / unreachable / bad download -> keeps running this copy.
+//
+//  Two addresses are asked for the version number, and the higher wins:
+//    BASE  raw.githubusercontent.com — the address every installed launcher
+//          uses. It can serve a copy up to 5 minutes old.
+//    API   api.github.com — never cached, so a release shows up at once.
+//  The download is only accepted if it is a whole page (over 100,000
+//  characters, contains </html>) and really is the newer version.
+//
+//  build.py fills in the version below from version.txt. Keep that one
+//  line exactly as it is written — the build and the update check look for it.
 // ══════════════════════════════════════════════════════════════════════
 (function(){
   "use strict";
-  var VERSION = "1.2.0";
+  var VERSION = "1.2.1";
   var BASE = "https://raw.githubusercontent.com/madisonhypes/etc-brand-report/main";
+  var API  = "https://api.github.com/repos/madisonhypes/etc-brand-report/contents";
+  var MIN_SIZE = 100000;
+
+  var btn = document.getElementById("updbtn");
+  var ready = null;     // a newer version number waiting for a click, or null
+  var busy = false;
 
   function setStat(txt){
     var el = document.getElementById("updstatus");
     if (el) el.textContent = txt;
   }
+  function setBtn(txt, cls, off, tip){
+    if (!btn) return;
+    btn.textContent = txt;
+    btn.className = "updbtn" + (cls ? " " + cls : "");
+    btn.disabled = !!off;
+    btn.title = tip || "Look on GitHub for a newer version and switch to it";
+  }
+  function idleBtn(){ ready = null; setBtn("Check for update", "", false); }
+  function offer(remote){
+    ready = remote;
+    setBtn("Update to v" + remote, "ready", false,
+           "Switch to v" + remote + " now. A report you have loaded is cleared — drop it in again afterwards.");
+  }
   function vernum(v){
     var p = String(v).trim().split(".");
     return (parseInt(p[0],10)||0)*1000000 + (parseInt(p[1],10)||0)*1000 + (parseInt(p[2],10)||0);
   }
+  function isVer(v){ return /^\d+\.\d+\.\d+$/.test(String(v == null ? "" : v).trim()); }
+  function versionIn(html){ var m = /var VERSION = "(\d+\.\d+\.\d+)"/.exec(html || ""); return m ? m[1] : null; }
+  function whole(html){ return !!html && html.length >= MIN_SIZE && html.indexOf("</html>") !== -1; }
+  function reportLoaded(){ var m = document.getElementById("manifest"); return !!m && /(^|\s)show(\s|$)/.test(m.className); }
 
-  // If we already swapped in a new version this session, don't loop.
-  if (window.__ETC_SWAPPED) { setStat("updated ✓"); return; }
+  // Every answer is one of {text:"…"}, {bad:true} (GitHub said no) or {offline:true}.
+  function get(url, headers){
+    return fetch(url, { cache: "no-store", headers: headers || {} })
+      .then(function(r){ return r.ok ? r.text().then(function(t){ return { text: t }; }) : { bad: true }; })
+      .catch(function(){ return { offline: true }; });
+  }
+  function fromRaw(name){ return get(BASE + "/" + name + "?nocache=" + Date.now()); }
+  function fromApi(name){ return get(API + "/" + name + "?ref=main&t=" + Date.now(), { "Accept": "application/vnd.github.raw" }); }
 
-  // Show where this copy came from, once the swap has happened.
-  if (window.__ETC_CAME_FROM) {
-    setStat("updated from GitHub ✓ (was v" + window.__ETC_CAME_FROM + ")");
+  function remoteVersion(){
+    return Promise.all([fromApi("version.txt"), fromRaw("version.txt")]).then(function(a){
+      var best = null, i, v;
+      for (i = 0; i < a.length; i++) {
+        v = a[i].text == null ? "" : String(a[i].text).trim();
+        if (isVer(v) && (best === null || vernum(v) > vernum(best))) best = v;
+      }
+      if (best !== null) return { version: best };
+      if (a[0].offline && a[1].offline) return { offline: true };
+      return { unavailable: true };
+    });
+  }
+
+  // The usual address first; if it is still handing out the old copy, the uncached one.
+  function download(remote){
+    function newer(html, than){ return whole(html) && vernum(versionIn(html)) >= vernum(than); }
+    return fromRaw("app.html").then(function(r){
+      if (newer(r.text, remote)) return r.text;
+      return fromApi("app.html").then(function(r2){
+        if (newer(r2.text, remote)) return r2.text;
+        // not the newest, but still whole and newer than this copy: better than nothing
+        if (whole(r.text) && vernum(versionIn(r.text)) > vernum(VERSION)) return r.text;
+        return null;
+      });
+    });
+  }
+
+  function apply(remote){
+    busy = true;
+    setStat("downloading v" + remote + "…");
+    setBtn("downloading…", "", true);
+    download(remote).then(function(html){
+      busy = false;
+      if (!html) { setStat("update failed — using this copy"); offer(remote); return; }
+      // hand the incoming version a note about where it came from
+      window.__ETC_SWAPPED = true;
+      window.__ETC_CAME_FROM = VERSION;
+      try {
+        document.open();
+        document.write(html);
+        document.close();
+      } catch (e) {
+        setStat("update failed — using this copy");
+        offer(remote);
+      }
+    });
+  }
+
+  function check(){
+    if (busy) return;
+    busy = true;
+    setStat("checking for updates…");
+    setBtn("checking…", "", true);
+    remoteVersion().then(function(r){
+      busy = false;
+      if (r.offline)     { setStat("offline — using this copy"); idleBtn(); return; }
+      if (r.unavailable) { setStat("update check unavailable"); idleBtn(); return; }
+      if (vernum(r.version) <= vernum(VERSION)) { setStat("up to date"); idleBtn(); return; }
+      // Something newer is out. Switch straight over — unless a report is already
+      // loaded, in which case wait for a click so nobody loses their place.
+      if (!reportLoaded()) { apply(r.version); return; }
+      setStat("v" + r.version + " is available");
+      offer(r.version);
+    });
+  }
+
+  if (btn) btn.addEventListener("click", function(){
+    if (busy) return;
+    if (ready) apply(ready); else check();
+  });
+
+  // If an older copy just switched this one in, say so and don't check again (no loops).
+  if (window.__ETC_SWAPPED) {
+    setStat("updated from GitHub ✓" + (window.__ETC_CAME_FROM ? " (was v" + window.__ETC_CAME_FROM + ")" : ""));
+    idleBtn();
     return;
   }
 
-  var bust = "?nocache=" + Date.now();
-
-  fetch(BASE + "/version.txt" + bust, { cache: "no-store" })
-    .then(function(r){ return r.ok ? r.text() : null; })
-    .then(function(txt){
-      if (txt === null) { setStat("update check unavailable"); return; }
-      var remote = String(txt).trim();
-      if (!/^\d+\.\d+\.\d+$/.test(remote)) { setStat("up to date"); return; }
-      if (vernum(remote) <= vernum(VERSION)) { setStat("up to date"); return; }
-
-      setStat("downloading v" + remote + "…");
-      return fetch(BASE + "/app.html" + bust, { cache: "no-store" })
-        .then(function(r){ return r.ok ? r.text() : null; })
-        .then(function(html){
-          if (!html || html.length < 100000 || html.indexOf("</html>") === -1) {
-            setStat("update failed — using this copy");
-            return;
-          }
-          // hand the incoming version a note about where it came from
-          window.__ETC_SWAPPED = true;
-          window.__ETC_CAME_FROM = VERSION;
-          try {
-            document.open();
-            document.write(html);
-            document.close();
-          } catch (e) {
-            setStat("update failed — using this copy");
-          }
-        });
-    })
-    .catch(function(){ setStat("offline — using this copy"); });
+  check();
 })();
 </script>
 <script>/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */

@@ -1,0 +1,81 @@
+EMERALD TRIANGLE BRAND REPORT TOOL  (Mac)
+=========================================
+
+Takes a sales report from the POS and gives you back a clean spreadsheet for
+the brands or vendors you pick: only the columns that matter, and only the
+days you choose.
+
+Your sales data never leaves this Mac. Nothing is uploaded anywhere.
+
+
+------------------------------------------------------------
+INSTALL  (one time, about a minute)
+------------------------------------------------------------
+
+1. If you are reading this inside a .zip, double-click the zip to unzip it.
+
+2. Drag "Emerald Triangle Brand Report.app" to your Desktop or into your
+   Applications folder.
+
+3. FIRST OPEN ONLY. This app was made in-house, not downloaded from the App
+   Store, so the Mac asks for one confirmation.
+
+      Right-click (or Control-click) the app > Open > Open.
+
+   On newer Macs that choice is not offered. Instead:
+      a. Double-click the app once and close the warning.
+      b. Open System Settings > Privacy & Security.
+      c. Scroll down to the line about "Emerald Triangle Brand Report"
+         and click "Open Anyway".
+
+   After that a normal double-click works from then on.
+
+It works best with Google Chrome or Microsoft Edge installed. Without them
+it opens in Safari, which also works.
+
+
+------------------------------------------------------------
+UPDATES HAPPEN BY THEMSELVES
+------------------------------------------------------------
+
+Every time you open the app it looks for a newer version and gets it.
+You never reinstall and never download anything by hand.
+
+No internet? It opens normally with the version it already has.
+A download that arrives damaged is thrown away and the working version
+keeps running.
+
+Look at the bottom of the window. It shows the version and what happened:
+
+      checking for updates...        still looking
+      up to date                     you have the newest
+      downloading v1.2.3...          an update is coming in
+      updated from GitHub            it just updated
+      offline - using this copy      no internet; running what you have
+
+"Check for update" next to it looks again right now. If you already have a
+report loaded, it shows "Update to v..." and waits for your click, because
+switching clears the loaded report (just drop it in again afterwards).
+
+
+------------------------------------------------------------
+USING IT
+------------------------------------------------------------
+
+1. Double-click the emerald leaf icon. The app opens in its own window.
+2. Drag the sales report (.xlsx or .csv) onto the drop area.
+3. Pick one or more brands. If the report has no Brand Name column it
+   offers vendors instead. Type to narrow the list.
+4. Choose your dates: click days on the calendar, shift-click for a range,
+   or use All / Weekdays / Weekends / Clear. Nothing is chosen until you pick.
+5. Click Export. The spreadsheet saves to your Downloads folder, named for
+   what you picked.
+
+
+------------------------------------------------------------
+IF SOMETHING LOOKS WRONG
+------------------------------------------------------------
+
+Note the version at the bottom of the window, which report you dropped in,
+and which brands and dates you picked. If a number does not match the POS,
+say so right away.
