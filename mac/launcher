@@ -1,0 +1,77 @@
+#!/bin/bash
+# Emerald Triangle — Brand Report Tool launcher
+# On launch: check GitHub for a newer app.html, download it if found, then open.
+# If offline / unreachable / anything odd -> silently run the copy we already have.
+
+BUNDLE_RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+SUPPORT="$HOME/Library/Application Support/EmeraldTriangleBrandReport"
+mkdir -p "$SUPPORT" 2>/dev/null
+
+# ── Where updates come from ───────────────────────────────────────────────
+# Base URL that has  version.txt  and  app.html  sitting next to each other.
+# Leave as-is and updates are simply skipped (app still works normally).
+UPDATE_BASE="https://raw.githubusercontent.com/madisonhypes/etc-brand-report/main"
+# Optional override so the URL can be changed without touching this file:
+if [ -f "$SUPPORT/update-url.txt" ]; then
+  U="$(tr -d '[:space:]' < "$SUPPORT/update-url.txt")"
+  [ -n "$U" ] && UPDATE_BASE="$U"
+fi
+# ──────────────────────────────────────────────────────────────────────────
+
+readver() { [ -f "$1" ] && tr -d '[:space:]' < "$1" || printf '0.0.0'; }
+
+BUNDLED="$BUNDLE_RES/app.html"
+BUNDLED_VER="$(readver "$BUNDLE_RES/version.txt")"
+[ -z "$BUNDLED_VER" ] && BUNDLED_VER="0.0.0"
+LIVE="$SUPPORT/app.html"
+LIVE_VER="$(readver "$SUPPORT/version.txt")"
+[ -z "$LIVE_VER" ] && LIVE_VER="0.0.0"
+
+# turn 1.2.3 into a comparable number (portable; macOS sort has no -V)
+vernum() { echo "$1" | awk -F. '{printf "%d%03d%03d", ($1+0), ($2+0), ($3+0)}'; }
+valid_html() { [ -s "$1" ] && [ "$(wc -c < "$1")" -gt 100000 ] && grep -q "</html>" "$1"; }
+
+# 1. Seed / restore: if there's no working copy, or the bundle shipped something
+#    newer (fresh reinstall), copy the bundled version out to the support dir.
+if [ ! -f "$LIVE" ] || ! valid_html "$LIVE" || [ "$(vernum "$BUNDLED_VER")" -gt "$(vernum "$LIVE_VER")" ]; then
+  cp "$BUNDLED" "$LIVE" 2>/dev/null && printf '%s' "$BUNDLED_VER" > "$SUPPORT/version.txt"
+  LIVE_VER="$BUNDLED_VER"
+fi
+
+# 2. Check GitHub for something newer.
+case "$UPDATE_BASE" in
+  *__UPDATE_BASE__*|*YOUR-USERNAME*|"") ;;   # not configured — skip quietly
+  *)
+    NOCACHE="$(date +%s)"
+    REMOTE_VER="$(curl -fsSL --max-time 6 -H "Cache-Control: no-cache" "$UPDATE_BASE/version.txt?nocache=$NOCACHE" 2>/dev/null | tr -d '[:space:]')"
+    case "$REMOTE_VER" in
+      [0-9]*.[0-9]*.[0-9]*)
+        if [ "$(vernum "$REMOTE_VER")" -gt "$(vernum "$LIVE_VER")" ]; then
+          TMP="$SUPPORT/app.download"
+          if curl -fsSL --max-time 90 -H "Cache-Control: no-cache" -o "$TMP" "$UPDATE_BASE/app.html?nocache=$NOCACHE" 2>/dev/null && valid_html "$TMP"; then
+            mv -f "$TMP" "$LIVE" && printf '%s' "$REMOTE_VER" > "$SUPPORT/version.txt"
+          fi
+          rm -f "$TMP" 2>/dev/null
+        fi
+      ;;
+    esac
+  ;;
+esac
+
+# 3. Open whichever copy we ended up with (never the bundle directly).
+TARGET="$LIVE"
+valid_html "$TARGET" || TARGET="$BUNDLED"
+URL="file://${TARGET// /%20}"
+
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+EDGE="/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+BRAVE="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+if [ -x "$CHROME" ]; then
+  "$CHROME" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
+elif [ -x "$EDGE" ]; then
+  "$EDGE" --app="$URL" --window-size=780,960 >/dev/null 2>&1 &
+elif [ -x "$BRAVE" ]; then
+  "$BRAVE" --app="$URL" >/dev/null 2>&1 &
+else
+  open "$TARGET"
+fi
