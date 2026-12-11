@@ -4,6 +4,11 @@ test-data/
 *.xlsx
 *.xls
 *.csv
+*.ods
+*.odt
+*.pdf
+.DS_Store
+._*
 
 # built installers (made by make_installers.py)
 dist/
