@@ -93,7 +93,7 @@ def main():
                        capture_output=True, encoding="utf-8", errors="replace")
     tail = [l for l in (t.stdout or "").splitlines() if l.strip()]
     for line in tail:
-        if "FAIL" in line or "skip" in line:
+        if line.lstrip().startswith(("FAIL", "skip")):
             print(line)
     print(tail[-2] if len(tail) > 1 else "")
     if t.returncode:
