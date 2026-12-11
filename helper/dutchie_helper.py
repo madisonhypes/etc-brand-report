@@ -36,6 +36,7 @@ import pathlib
 import sys
 import tempfile
 import time
+import traceback
 
 PROTOCOL = 1                      # the tool page checks this number
 SIGN_IN_AGAIN_DAYS = 7            # 0 = never remember the sign-in between launches
@@ -57,6 +58,11 @@ SEL_POPUP     = ".MuiPopover-root"
 EXPORT_LABEL  = "Export"
 
 BY_HAND = " You can still export it from Dutchie by hand and drop the file in."
+
+
+def log(text):
+    """Steps only, for fixing problems. Never report contents."""
+    print(time.strftime("%H:%M:%S ") + text, flush=True)
 
 
 class Problem(Exception):
@@ -348,8 +354,10 @@ class Dutchie:
                             "rememberDays": self.opts.remember_days, "maxDays": MAX_DAYS}
                 if action == "fetch":
                     def say(text):
+                        log("step: " + text)
                         asyncio.ensure_future(self._tell(tool_page, text))
                     result = await self.fetch(request.get("from"), request.get("to"), say)
+                    log("fetched: " + ", ".join("%s %s (%d bytes)" % (k, r["name"], r["bytes"]) for k, r in result["reports"].items()))
                     try:
                         await tool_page.bring_to_front()
                     except Exception:
@@ -361,11 +369,19 @@ class Dutchie:
                     return {"ok": True, "daysLeft": 0}
                 return {"ok": False, "error": "Unknown request."}
             except Problem as p:
+                log("stopped (%s): %s  [page: %s]" % (p.kind, p, self._where()))
                 return {"ok": False, "kind": p.kind, "error": str(p)}
             except Exception as e:                       # never leave the page waiting
+                log("error  [page: %s]\n%s" % (self._where(), traceback.format_exc()))
                 return {"ok": False, "kind": "error", "error": "Something went wrong talking to Dutchie (%s).%s" % (type(e).__name__, BY_HAND)}
 
         await tool_page.expose_binding("etcDutchie", door)
+
+    def _where(self):
+        try:
+            return self.page.url.split("?")[0] if self.page and not self.page.is_closed() else "-"
+        except Exception:
+            return "-"
 
     async def _tell(self, tool_page, text):
         try:
@@ -432,6 +448,10 @@ async def run(args):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     ap = argparse.ArgumentParser(description="Brand Report Tool with Get from Dutchie")
     ap.add_argument("--app", help="the tool page to open (default: the installed copy)")
     ap.add_argument("--data-dir", help="where the browser profile and sign-in are kept")
