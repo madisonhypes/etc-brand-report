@@ -410,6 +410,29 @@ async def t_sign_in_memory(pw, zone, tmp):
     await rig.stop()
 
 
+async def t_tool_export_goes_to_downloads(pw, zone, tmp):
+    """In the helper's window the tool's own Export still lands in Downloads, under its own name."""
+    rig = await Rig(pw, zone, tmp).start()
+    folder = pathlib.Path(tmp) / "Downloads"
+    H.keep_tool_exports(rig.tool, folder)
+    try:
+        await rig.get("2026-05-01", "2026-05-02", sign_in=True)
+        await rig.pick("Acme Farms")
+        for _ in range(2):
+            await rig.tool.click("#go")
+            await rig.tool.wait_for_timeout(300)
+        end = time.monotonic() + 10
+        while time.monotonic() < end and len(list(folder.glob("*.xlsx"))) < 2:
+            await rig.tool.wait_for_timeout(150)
+        names = sorted((f.name for f in folder.glob("*.xlsx")), key=len)
+        same(len(names), 2, "files in Downloads")
+        assert names[0].startswith("Acme_Farms_Sales_") and names[1] == names[0][:-5] + " (1).xlsx", names
+        rows = list(openpyxl.load_workbook(folder / names[0]).worksheets[0].iter_rows(values_only=True))
+        same(len(rows) - 1, 2 * H_ROWS("sales", "Acme Farms"), "rows in the saved export")
+    finally:
+        await rig.stop()
+
+
 async def t_without_the_helper(pw, zone, tmp):
     """Opened the ordinary way (no helper), nothing about Dutchie shows."""
     rig = await Rig(pw, zone, tmp).start(helper=False)
@@ -420,7 +443,7 @@ async def t_without_the_helper(pw, zone, tmp):
         await rig.stop()
 
 
-TESTS = [t_whole_flow, t_refuses_wrong_reports, t_stops_when_dutchie_changes, t_sign_in_memory, t_without_the_helper]
+TESTS = [t_whole_flow, t_refuses_wrong_reports, t_stops_when_dutchie_changes, t_sign_in_memory, t_tool_export_goes_to_downloads, t_without_the_helper]
 
 
 async def main():

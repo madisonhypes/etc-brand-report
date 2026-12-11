@@ -33,6 +33,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 import time
@@ -89,6 +90,59 @@ def default_data_dir():
     if os.name == "nt":
         return pathlib.Path(os.environ.get("LOCALAPPDATA") or pathlib.Path.home()) / "EmeraldTriangleBrandReport"
     return pathlib.Path.home() / ".emerald-triangle-brand-report"
+
+
+def downloads_dir():
+    """The person's own Downloads folder (Windows may have moved it, e.g. to OneDrive)."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            class GUID(ctypes.Structure):
+                _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD), ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+            fid = GUID(0x374DE290, 0x123F, 0x4565, (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+            out = ctypes.c_wchar_p()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out)) == 0:
+                path = out.value
+                ctypes.windll.ole32.CoTaskMemFree(out)
+                if path and os.path.isdir(path):
+                    return pathlib.Path(path)
+        except Exception:
+            pass
+    return pathlib.Path.home() / "Downloads"
+
+
+def free_name(folder, name):
+    """name.xlsx, or name (1).xlsx etc. if it is taken, the way Chrome does it."""
+    name = os.path.basename(name or "") or "Brand Report.xlsx"
+    stem, ext = os.path.splitext(name)
+    path, n = folder / name, 0
+    while path.exists():
+        n += 1
+        path = folder / ("%s (%d)%s" % (stem, n, ext))
+    return path
+
+
+def keep_tool_exports(tool_page, folder=None):
+    """The helper's Chrome catches every download (that is how it gets Dutchie's
+    files), so the tool's own Export is put in Downloads here, as Chrome would."""
+    tool_page.on("download", lambda d: asyncio.ensure_future(save_to_downloads(d, folder)))
+
+
+async def save_to_downloads(download, folder=None):
+    try:
+        folder = pathlib.Path(folder) if folder else downloads_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        path = free_name(folder, download.suggested_filename)
+        await download.save_as(str(path))
+        log("saved the tool's export to Downloads: " + path.name)
+    except Exception:
+        log("could not save the tool's export:\n" + traceback.format_exc())
+    finally:
+        try:
+            await download.delete()
+        except Exception:
+            pass
 
 
 def parse_day(text, what):
@@ -427,6 +481,7 @@ async def run(args):
         await dutchie.restore_session()
         tool = context.pages[0] if context.pages else await context.new_page()
         await dutchie.attach(tool, app_url)
+        keep_tool_exports(tool)
         await tool.goto(app_url)
 
         if args.self_test:
@@ -444,6 +499,7 @@ async def run(args):
             await context.close()
         except Exception:
             pass
+    shutil.rmtree(downloads, ignore_errors=True)
     return 0
 
 
