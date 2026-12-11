@@ -389,9 +389,158 @@ BEHAVIOUR = [t_header_row_and_columns, t_brand_wins_over_vendor, t_picker, t_cal
              t_days_are_wall_clock_days, t_daylight_saving_days, t_csv, t_export_contents,
              t_file_names, t_offline]
 
-# Extra groups are added further down:  UPDATER (new builds only)  and  REAL (needs test-data/).
-UPDATER = []
-REAL = []
+
+# ───────────────────────── the self-update (new builds only) ─────────────────
+# GitHub is never really contacted: each test hands the page pretend answers.
+
+RELEASED_1_2_0 = "8f7faff"      # the commit that holds the 1.2.0 store computers run today
+
+
+def stamped(data, old, new):
+    """The same page, pretending to be another version."""
+    s = data.decode("utf-8")
+    a1, a2 = 'var VERSION = "%s"' % old, '<span id="appver">v%s</span>' % old
+    assert s.count(a1) == 1 and s.count(a2) == 1
+    return s.replace(a1, 'var VERSION = "%s"' % new).replace(a2, '<span id="appver">v%s</span>' % new).encode("utf-8")
+
+
+def github(raw_version=None, raw_app=None, api_version=None, api_app=None):
+    r = {}
+    for start, body in ((RAW + "/version.txt", raw_version), (RAW + "/app.html", raw_app),
+                        (API + "/version.txt", api_version), (API + "/app.html", api_app)):
+        r[start] = (200, body) if body is not None else (403, "no")
+    return r
+
+
+def settle(page):
+    page.wait_for_function(
+        "(() => { const e = document.getElementById('updstatus'); if (!e) return false; const t = e.textContent;"
+        " return t.indexOf('checking') === -1 && t.indexOf('downloading') === -1; })()", timeout=20000)
+
+
+def works(env, page):
+    """After an update the tool must still do its job."""
+    load(page, env.files["vendor"]); pick(page, "Acme Farms"); day(page, "2026-06-05")
+    eq(export(env, page)[0], "Acme_Farms_Sales_June2026_Jun5.xlsx", "export after updating")
+
+
+def u_same_version_is_up_to_date(env):
+    """GitHub has the same number: nothing is downloaded."""
+    p = env.page(github(env.version, env.data, env.version, env.data)); settle(p)
+    eq(text(p, "#updstatus"), "up to date", "status"); eq(text(p, "#updbtn"), "Check for update", "button")
+    eq(text(p, "#appver"), "v" + env.version, "version shown")
+
+
+def u_newer_version_switches_in(env):
+    """GitHub has a higher number: the app switches to it on the spot and still works."""
+    new = stamped(env.data, env.version, "9.9.9")
+    p = env.page(github("9.9.9", new, "9.9.9", new)); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version shown after the switch")
+    eq(text(p, "#updstatus"), "updated from GitHub ✓ (was v%s)" % env.version, "status after the switch")
+    works(env, p)
+
+
+def u_github_five_minute_delay(env):
+    """The usual address is still handing out the old copy (GitHub's 5-minute delay):
+    the uncached address is used instead, so a release shows up straight away."""
+    new = stamped(env.data, env.version, "9.9.9")
+    p = env.page(github(env.version, env.data, "9.9.9", new)); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version shown")
+
+
+def u_uncached_address_blocked(env):
+    """The uncached address refuses (busy / rate limit): the usual one still updates the app."""
+    new = stamped(env.data, env.version, "9.9.9")
+    p = env.page(github("9.9.9", new, None, None)); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version shown")
+
+
+def u_bad_download_is_refused(env):
+    """A cut-off download is thrown away; this copy keeps running and keeps working."""
+    p = env.page(github("9.9.9", "<html>cut off</html>", "9.9.9", "<html>cut off</html>")); settle(p)
+    eq(text(p, "#appver"), "v" + env.version, "version unchanged")
+    eq(text(p, "#updstatus"), "update failed — using this copy", "status")
+    eq(text(p, "#updbtn"), "Update to v9.9.9", "button offers another try")
+    works(env, p)
+
+
+def u_wrong_version_download_is_refused(env):
+    """version.txt went up but app.html on GitHub is still the old one (half-finished upload)."""
+    p = env.page(github("9.9.9", env.data, "9.9.9", env.data)); settle(p)
+    eq(text(p, "#appver"), "v" + env.version, "version unchanged")
+    eq(text(p, "#updstatus"), "update failed — using this copy", "status")
+
+
+def u_button_waits_when_a_report_is_loaded(env):
+    """Check for update with a report on screen: it offers the update instead of wiping the report."""
+    routes = github(env.version, env.data, env.version, env.data)
+    p = env.page(routes); settle(p)
+    load(p, env.files["vendor"])
+    new = stamped(env.data, env.version, "9.9.9")
+    routes.update(github("9.9.9", new, "9.9.9", new))
+    p.click("#updbtn"); settle(p)
+    eq(text(p, "#updstatus"), "v9.9.9 is available", "status"); eq(text(p, "#updbtn"), "Update to v9.9.9", "button")
+    eq(text(p, "#stRows"), "232", "the loaded report is still there")
+    p.click("#updbtn"); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version after clicking Update")
+    works(env, p)
+
+
+def u_button_updates_at_once_when_nothing_is_loaded(env):
+    routes = github(env.version, env.data, env.version, env.data)
+    p = env.page(routes); settle(p)
+    new = stamped(env.data, env.version, "9.9.9")
+    routes.update(github("9.9.9", new, "9.9.9", new))
+    p.click("#updbtn"); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version after Check for update")
+
+
+def u_old_1_2_0_copy_switches_to_this_build(env):
+    """A store computer still running the real 1.2.0 (opened with no launcher) must be able
+    to pull this build in with ITS update code, and the result must work."""
+    r = subprocess.run(["git", "show", RELEASED_1_2_0 + ":app.html"], cwd=ROOT, capture_output=True)
+    if r.returncode or len(r.stdout) < 100000:
+        env.why = "git history with the 1.2.0 release is not available"; return "skip"
+    old = pathlib.Path(env.tmp) / "released-1.2.0.html"; old.write_bytes(r.stdout)
+    new = stamped(env.data, env.version, "9.9.9")
+    p = env.page(github("9.9.9", new, "9.9.9", new), app=old); settle(p)
+    eq(text(p, "#appver"), "v9.9.9", "version shown after the old copy switched")
+    ok("updated from GitHub" in text(p, "#updstatus"), "status after the switch: " + text(p, "#updstatus"))
+    eq(text(p, "#updbtn"), "Check for update", "the new button is there")
+    works(env, p)
+
+
+UPDATER = [u_same_version_is_up_to_date, u_newer_version_switches_in, u_github_five_minute_delay,
+           u_uncached_address_blocked, u_bad_download_is_refused, u_wrong_version_download_is_refused,
+           u_button_waits_when_a_report_is_loaded, u_button_updates_at_once_when_nothing_is_loaded,
+           u_old_1_2_0_copy_switches_to_this_build]
+
+
+# ───────────────── regression checks on real reports (test-data/) ────────────
+# The files are real sales data, so they live only in the git-ignored test-data/ folder.
+
+DATA = ROOT / "test-data"
+JUNE = DATA / "JUNE-SALES-REPORT-TOTAL.xlsx"
+
+
+def r_june_report_header_and_size(env):
+    """The real June export: header on row 5, 25 columns, 18,408 rows."""
+    if not JUNE.exists():
+        env.why = "put JUNE-SALES-REPORT-TOTAL.xlsx in test-data/"; return "skip"
+    ws = openpyxl.load_workbook(JUNE, read_only=True).worksheets[0]
+    first = [[c for c in row] for row in ws.iter_rows(min_row=1, max_row=5, values_only=True)]
+    known = {re.sub(r"[^a-z0-9]", "", n.lower()) for n in
+             ["Location", "Order ID", "Order Time", "solddate", "Vendor Name", "Brand Name", "Product Name", "Category",
+              "ProductID", "Package ID", "External Package ID", "QuantitySold", "Total Inventory Sold", "Gross Sales",
+              "Inventory Cost", "Discounted Amount", "Discount Amount", "Discount", "Net Sales"]}
+    hits = [sum(1 for c in row if c is not None and re.sub(r"[^a-z0-9]", "", str(c).lower()) in known) for row in first]
+    ok(hits[4] >= 3 and max(hits[:4]) < 3, "header should be on row 5 (known names per row: %s)" % hits)
+    eq(len([c for c in first[4] if c not in (None, "")]), 25, "columns in the header")
+    p = env.page(); load(p, JUNE)
+    eq(text(p, "#stRows"), "18,408", "rows the app finds")
+
+
+REAL = [r_june_report_header_and_size]
 
 
 # ─────────────────────────── checks without a browser ────────────────────────
@@ -406,8 +555,8 @@ def static_checks(app_bytes, version):
     chk("app.html is over 100,000 bytes", lambda: ok(len(app_bytes) > 100000, "only %d bytes" % len(app_bytes)))
     chk("app.html contains </html>", lambda: ok("</html>" in s, "missing"))
     chk("version matches in all three places", lambda: (
-        eq(re.findall(r'var VERSION = "([^"]+)"', s), [version], "var VERSION"),
-        eq(re.findall(r'<span id="appver">v([^<]+)</span>', s), [version], "appver")))
+        eq(re.findall(r'var VERSION = "(\d+\.\d+\.\d+)"', s), [version], "var VERSION"),
+        eq(re.findall(r'<span id="appver">v(\d+\.\d+\.\d+)</span>', s), [version], "appver")))
     def getters():
         m = re.search(r"function cellDay\(v\)\{(.*?)\n  \}", s, re.S)
         ok(m, "cellDay() not found")
@@ -431,7 +580,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="etcbr-tests-")
     if a.app:
         app = pathlib.Path(a.app).resolve(); data = app.read_bytes()
-        version = (re.findall(r'var VERSION = "([^"]+)"', data.decode("utf-8")) or ["?"])[0]
+        version = (re.findall(r'var VERSION = "(\d+\.\d+\.\d+)"', data.decode("utf-8")) or ["?"])[0]
         is_build = False
     else:
         version = builder.read_version(); data = builder.build(version)
@@ -454,15 +603,15 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         plan = [(z, t) for z in zones for t in BEHAVIOUR]
-        if is_build or a.app:
-            plan += [(zones[0], t) for t in UPDATER if getattr(t, "any_app", False) or is_build]
-        plan += [(z, t) for t in REAL for z in (zones if getattr(t, "all_zones", False) else zones[:1])]
+        if is_build:
+            plan += [(zones[0] + "  ·  self-update", t) for t in UPDATER]
+        plan += [(z + "  ·  real reports", t) for t in REAL for z in zones]
         last = None
         for zone, t in plan:
             if a.only and a.only not in t.__name__: continue
             if zone != last:
                 print("\n" + zone); last = zone
-            env = Env(browser, zone, app, tmp, files)
+            env = Env(browser, zone.split("  ")[0], app, tmp, files)
             env.version, env.data = version, data
             label = t.__name__[2:].replace("_", " ")
             try:
