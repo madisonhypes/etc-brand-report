@@ -1,0 +1,445 @@
+#!/usr/bin/env python3
+"""
+Emerald Triangle Brand Report - Dutchie helper.
+
+Opens the Brand Report Tool in its own Chrome window and gives that one window
+an extra button: "Get from Dutchie". When it is clicked, this helper opens the
+Dutchie backoffice in the same browser, sets the two dates on the Sales Report
+and the Product Sales Report, clicks Export on each, and hands both files to
+the tool window. It does by machine exactly what a person does by hand.
+
+Rules this file keeps (see CLAUDE.md, "Get from Dutchie"):
+
+  * A PERSON signs in to Dutchie. This file never sees, stores or types a
+    password or a sign-in code.
+  * It opens two report pages, types two dates and clicks Run and Export.
+    It never clicks anything else, and it never talks to Dutchie behind the page.
+  * Reports go from Dutchie straight to the tool window on this computer.
+    Nothing is uploaded anywhere. The downloaded file is deleted as soon as it
+    has been handed over (it holds customer names).
+  * When a page does not look the way it expects, it stops with a plain message
+    ("export it by hand") instead of guessing.
+  * The sign-in is remembered for SIGN_IN_AGAIN_DAYS at most, then a person has
+    to sign in again.
+
+Needs Python 3.9+ and the "playwright" package. Uses the Chrome (or Edge) that
+is already installed; it downloads no browser.
+"""
+
+import argparse
+import asyncio
+import base64
+import datetime as dt
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import time
+
+PROTOCOL = 1                      # the tool page checks this number
+SIGN_IN_AGAIN_DAYS = 7            # 0 = never remember the sign-in between launches
+MAX_DAYS = 100                    # longest date range it will ask Dutchie for
+
+BASE = "https://willow.backoffice.dutchie.com"
+REPORTS = {
+    "sales":   {"title": "Sales Report",         "path": "/reports/sales/reports/sales-report"},
+    "product": {"title": "Product Sales Report", "path": "/reports/sales/reports/product-sales-report"},
+}
+
+# What the helper looks for on Dutchie's pages. If Dutchie renames these, the
+# helper stops and says so; this is the one place to fix.
+SEL_SIGNED_IN = '[data-testid="sidebar-menu_svg_icon"], [data-testid="account-icon_svg_icon"]'
+SEL_DATES     = "input#input-input_"                               # first = From, second = To
+SEL_RUN       = '[data-testid="reports-control-bar-run-button"]'
+SEL_ACTIONS   = '[data-testid="user-actions-menu-button"]'
+SEL_POPUP     = ".MuiPopover-root"
+EXPORT_LABEL  = "Export"
+
+BY_HAND = " You can still export it from Dutchie by hand and drop the file in."
+
+
+class Problem(Exception):
+    """Something the person should be told in plain words."""
+    def __init__(self, kind, message):
+        super().__init__(message)
+        self.kind = kind
+
+
+class Options:
+    def __init__(self, **kw):
+        self.base = BASE
+        self.page_wait = 20        # seconds for a Dutchie page to show its controls
+        self.login_wait = 300      # seconds a person gets to sign in
+        self.run_wait = 180        # seconds for Run to bring the report up
+        self.export_wait = 180     # seconds for the export file to arrive
+        self.remember_days = SIGN_IN_AGAIN_DAYS
+        self.__dict__.update(kw)
+
+
+def default_data_dir():
+    if sys.platform == "darwin":
+        return pathlib.Path.home() / "Library" / "Application Support" / "EmeraldTriangleBrandReport"
+    if os.name == "nt":
+        return pathlib.Path(os.environ.get("LOCALAPPDATA") or pathlib.Path.home()) / "EmeraldTriangleBrandReport"
+    return pathlib.Path.home() / ".emerald-triangle-brand-report"
+
+
+def parse_day(text, what):
+    try:
+        return dt.datetime.strptime(str(text), "%Y-%m-%d").date()
+    except ValueError:
+        raise Problem("dates", "The %s date is not a real date." % what)
+
+
+def check_dates(frm, to, today=None):
+    a, b = parse_day(frm, "From"), parse_day(to, "To")
+    today = today or dt.date.today()
+    if a > b:
+        raise Problem("dates", "The From date is after the To date.")
+    if b > today:
+        raise Problem("dates", "The To date is in the future.")
+    if (b - a).days + 1 > MAX_DAYS:
+        raise Problem("dates", "That is more than %d days. Pick a shorter range." % MAX_DAYS)
+    return a.strftime("%m/%d/%Y"), b.strftime("%m/%d/%Y")
+
+
+class Dutchie:
+    """Everything that touches Dutchie. One instance per open tool window."""
+
+    def __init__(self, context, data_dir, options=None):
+        self.context = context
+        self.opts = options or Options()
+        self.data_dir = pathlib.Path(data_dir)
+        self.session_file = self.data_dir / "dutchie-session.json"
+        self.lock = asyncio.Lock()
+        self.page = None
+
+    # ── remembering the sign-in ─────────────────────────────────────────
+    # Dutchie's sign-in cookie is forgotten when the browser closes. To spare a
+    # sign-in at every launch the helper keeps that cookie in a file on this
+    # computer, for remember_days at most. The file is as sensitive as being
+    # signed in: it never leaves the computer and is removed on sign out.
+
+    def _read_session(self):
+        try:
+            return json.loads(self.session_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    def _fresh(self, saved):
+        if not saved or self.opts.remember_days <= 0:
+            return False
+        age = time.time() - float(saved.get("signed_in_at") or 0)
+        return 0 <= age < self.opts.remember_days * 86400
+
+    def days_left(self):
+        saved = self._read_session()
+        if not self._fresh(saved):
+            return 0
+        left = self.opts.remember_days * 86400 - (time.time() - float(saved["signed_in_at"]))
+        return max(1, int(left // 86400) + (1 if left % 86400 else 0))
+
+    async def restore_session(self):
+        """At launch: put a still-fresh sign-in back, or forget an old one."""
+        saved = self._read_session()
+        if self._fresh(saved) and saved.get("base") == self.opts.base and saved.get("cookies"):
+            try:
+                await self.context.add_cookies(saved["cookies"])
+                return True
+            except Exception:
+                pass
+        await self.forget_session()
+        return False
+
+    async def save_session(self, just_signed_in=False):
+        if self.opts.remember_days <= 0:
+            return
+        saved = self._read_session() or {}
+        when = time.time() if just_signed_in or not self._fresh(saved) else saved["signed_in_at"]
+        cookies = [c for c in await self.context.cookies(self.opts.base) if c.get("expires", -1) in (-1, 0, None)]
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.session_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"base": self.opts.base, "signed_in_at": when, "cookies": cookies}), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, self.session_file)
+
+    async def forget_session(self):
+        try:
+            self.session_file.unlink()
+        except OSError:
+            pass
+        await self.context.clear_cookies()
+
+    # ── small page helpers ──────────────────────────────────────────────
+    async def _there(self, selector):
+        try:
+            return await self.page.locator(selector).count() > 0
+        except Exception:
+            return False
+
+    async def _shown(self, selector):
+        try:
+            return await self.page.locator(selector).first.is_visible()
+        except Exception:
+            return False
+
+    async def _close_popups(self):
+        """Dutchie's calendar stays open until something outside it is clicked."""
+        for _ in range(3):
+            if not await self._shown(SEL_POPUP):
+                return
+            box = None
+            for h in await self.page.locator("h1, h2, h3").all():
+                if await h.is_visible():
+                    box = await h.bounding_box()
+                    break
+            if box:
+                await self.page.mouse.click(box["x"] + box["width"] - 2, box["y"] + box["height"] / 2)
+            else:
+                await self.page.mouse.click(await self.page.evaluate("innerWidth / 2"), 30)
+            try:
+                await self.page.locator(SEL_POPUP).first.wait_for(state="hidden", timeout=2000)
+            except Exception:
+                pass
+
+    # ── the steps a person would take ───────────────────────────────────
+    async def _open_report(self, key, say):
+        """Go to a report page. Returns True if a person had to sign in on the way."""
+        url = self.opts.base + REPORTS[key]["path"]
+        title = REPORTS[key]["title"]
+        page = self.page
+        await page.goto(url, wait_until="domcontentloaded")
+        started = arrived = time.monotonic()
+        asked, tries = False, 0
+        while True:
+            if page.is_closed():
+                raise Problem("closed", "The Dutchie window was closed before the report was ready.")
+            on_report = page.url.split("?")[0].rstrip("/") == url
+            if on_report and await self._shown(SEL_RUN) and await self._there(SEL_DATES):
+                return asked
+            now = time.monotonic()
+            if await self._there(SEL_SIGNED_IN):
+                if not on_report:
+                    tries += 1
+                    if tries > 3:
+                        raise Problem("changed", "Dutchie would not open the %s page. Does this account still have reports turned on?%s" % (title, BY_HAND))
+                    await page.goto(url, wait_until="domcontentloaded")
+                    arrived = time.monotonic()
+                elif now - arrived > self.opts.page_wait:
+                    raise Problem("changed", "Dutchie's %s page looks different from what this program expects, so it stopped.%s" % (title, BY_HAND))
+            elif not asked and (now - started > min(self.opts.page_wait, 8) or await self._shown('input[type="password"]')):
+                asked = True
+                started = now
+                say("Sign in to Dutchie in the window that just opened. This continues by itself afterwards.")
+                try:
+                    await page.bring_to_front()
+                except Exception:
+                    pass
+            elif asked and now - started > self.opts.login_wait:
+                raise Problem("signin", "Nobody signed in to Dutchie, so nothing was fetched. Click Get from Dutchie to try again.")
+            await page.wait_for_timeout(400)
+
+    async def _set_date(self, index, value):
+        box = self.page.locator(SEL_DATES).nth(index)
+        for _ in range(3):
+            await self._close_popups()
+            await box.click()
+            await box.press("ControlOrMeta+a")
+            await self.page.keyboard.type(value, delay=35)
+            await self.page.keyboard.press("Enter")
+            await self.page.wait_for_timeout(250)
+            await self._close_popups()
+            if (await box.input_value()).strip() == value:
+                return
+        raise Problem("changed", "Dutchie would not take the date %s, so this program stopped.%s" % (value, BY_HAND))
+
+    async def _export(self, key, frm, to):
+        page, title = self.page, REPORTS[key]["title"]
+        await self._set_date(0, frm)
+        await self._set_date(1, to)
+        boxes = page.locator(SEL_DATES)
+        got = ((await boxes.nth(0).input_value()).strip(), (await boxes.nth(1).input_value()).strip())
+        if got != (frm, to):
+            raise Problem("changed", "Dutchie shows %s to %s instead of the dates asked for, so this program stopped.%s" % (got[0], got[1], BY_HAND))
+
+        # Run first, the way a person does, and let the report come up on screen.
+        await page.locator(SEL_RUN).click()
+        await page.wait_for_timeout(600)
+        try:
+            await page.wait_for_function(
+                """() => { const g = document.querySelector('[role=grid]'); const t = document.body.innerText;
+                           return /\\d\\s*-\\s*[\\d,]+\\s+of\\s+[\\d,]+/.test(t) || (g && !/Select your search criteria/i.test(g.innerText) && !document.querySelector('[role=progressbar]')); }""",
+                timeout=self.opts.run_wait * 1000)
+        except Exception:
+            raise Problem("slow", "Dutchie did not show the %s in time. Try a shorter date range.%s" % (title, BY_HAND))
+
+        if not await self._shown(SEL_ACTIONS):
+            raise Problem("changed", "The Actions button is missing on Dutchie's %s page, so this program stopped.%s" % (title, BY_HAND))
+        await self._close_popups()
+        await page.locator(SEL_ACTIONS).click()
+        item = page.get_by_role("menuitem", name=EXPORT_LABEL, exact=True)
+        try:
+            await item.wait_for(state="visible", timeout=5000)
+        except Exception:
+            raise Problem("changed", "There is no Export choice on Dutchie's %s page, so this program stopped.%s" % (title, BY_HAND))
+        try:
+            async with page.expect_download(timeout=self.opts.export_wait * 1000) as waiting:
+                await item.click()
+            download = await waiting.value
+        except Exception:
+            raise Problem("slow", "Dutchie did not hand over the %s file in time.%s" % (title, BY_HAND))
+
+        # Read it into memory and delete the file at once: it holds customer names.
+        name = download.suggested_filename or (title + ".xlsx")
+        path = await download.path()
+        try:
+            data = pathlib.Path(path).read_bytes()
+        finally:
+            try:
+                await download.delete()
+            except Exception:
+                pass
+        if len(data) < 200:
+            raise Problem("changed", "The %s file from Dutchie was empty.%s" % (title, BY_HAND))
+        return {"name": name, "data": base64.b64encode(data).decode("ascii"), "bytes": len(data)}
+
+    async def fetch(self, frm, to, say=lambda text: None):
+        """Get both reports for one date range. frm and to are YYYY-MM-DD."""
+        a, b = check_dates(frm, to)
+        async with self.lock:
+            signed_in_now = False
+            self.page = await self.context.new_page()
+            try:
+                out = {}
+                for key in ("sales", "product"):
+                    say("Opening the %s in Dutchie…" % REPORTS[key]["title"])
+                    if await self._open_report(key, say):
+                        signed_in_now = True
+                        await self.save_session(just_signed_in=True)
+                    say("Getting the %s for %s to %s…" % (REPORTS[key]["title"], a, b))
+                    out[key] = await self._export(key, a, b)
+                await self.save_session(just_signed_in=signed_in_now)
+                return {"ok": True, "from": frm, "to": to, "reports": out, "daysLeft": self.days_left()}
+            finally:
+                try:
+                    if not self.page.is_closed():
+                        await self.page.close()
+                except Exception:
+                    pass
+                self.page = None
+
+    # ── the one doorway from the tool window ────────────────────────────
+    async def attach(self, tool_page, allowed_url):
+        """Give the tool page (and only it) a window.etcDutchie(request) function."""
+
+        async def door(source, request):
+            if source["page"] is not tool_page or source["frame"] is not tool_page.main_frame:
+                return {"ok": False, "error": "Not allowed from here."}
+            if not tool_page.url.split("#")[0].split("?")[0] == allowed_url:
+                return {"ok": False, "error": "Not allowed from here."}
+            action = (request or {}).get("action")
+            try:
+                if action == "hello":
+                    return {"ok": True, "protocol": PROTOCOL, "daysLeft": self.days_left(),
+                            "rememberDays": self.opts.remember_days, "maxDays": MAX_DAYS}
+                if action == "fetch":
+                    def say(text):
+                        asyncio.ensure_future(self._tell(tool_page, text))
+                    result = await self.fetch(request.get("from"), request.get("to"), say)
+                    try:
+                        await tool_page.bring_to_front()
+                    except Exception:
+                        pass
+                    return result
+                if action == "signout":
+                    async with self.lock:
+                        await self.forget_session()
+                    return {"ok": True, "daysLeft": 0}
+                return {"ok": False, "error": "Unknown request."}
+            except Problem as p:
+                return {"ok": False, "kind": p.kind, "error": str(p)}
+            except Exception as e:                       # never leave the page waiting
+                return {"ok": False, "kind": "error", "error": "Something went wrong talking to Dutchie (%s).%s" % (type(e).__name__, BY_HAND)}
+
+        await tool_page.expose_binding("etcDutchie", door)
+
+    async def _tell(self, tool_page, text):
+        try:
+            await tool_page.evaluate("t => window.__etcDutchieSays && window.__etcDutchieSays(t)", text)
+        except Exception:
+            pass
+
+
+# ── starting up ──────────────────────────────────────────────────────────
+async def run(args):
+    from playwright.async_api import async_playwright
+
+    data_dir = pathlib.Path(args.data_dir) if args.data_dir else default_data_dir()
+    app = pathlib.Path(args.app) if args.app else data_dir / "app.html"
+    if not app.is_file():
+        here = pathlib.Path(__file__).resolve().parent.parent / "app.html"
+        if not args.app and here.is_file():
+            app = here
+        else:
+            print("Cannot find the Brand Report Tool page at %s" % app)
+            return 2
+    app_url = app.resolve().as_uri()
+    profile = data_dir / "dutchie-profile"
+    profile.mkdir(parents=True, exist_ok=True)
+
+    async with async_playwright() as pw:
+        context = None
+        downloads = tempfile.mkdtemp(prefix="etcbr-")
+        for channel in ([args.channel] if args.channel else ["chrome", "msedge"]):
+            try:
+                context = await pw.chromium.launch_persistent_context(
+                    str(profile), channel=channel, headless=False, no_viewport=True,
+                    accept_downloads=True, downloads_path=downloads,
+                    args=["--app=about:blank", "--window-size=780,960"])
+                break
+            except Exception as e:
+                last = e
+        if context is None:
+            print("Could not start Chrome or Edge: %s" % last)
+            return 3
+
+        dutchie = Dutchie(context, data_dir, Options(base=args.base))
+        await dutchie.restore_session()
+        tool = context.pages[0] if context.pages else await context.new_page()
+        await dutchie.attach(tool, app_url)
+        await tool.goto(app_url)
+
+        if args.self_test:
+            ok = await tool.evaluate("async () => { const r = await window.etcDutchie({action: 'hello'}); return r && r.ok && r.protocol; }")
+            shown = await tool.evaluate("() => { const b = document.getElementById('dutchie'); return !!b && !b.hidden; }")
+            print("self-test: page answered protocol %s; Get from Dutchie shown: %s" % (ok, shown))
+            await context.close()
+            return 0 if ok == PROTOCOL else 4
+
+        closed = asyncio.Event()
+        tool.on("close", lambda *_: closed.set())
+        context.on("close", lambda *_: closed.set())
+        await closed.wait()
+        try:
+            await context.close()
+        except Exception:
+            pass
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Brand Report Tool with Get from Dutchie")
+    ap.add_argument("--app", help="the tool page to open (default: the installed copy)")
+    ap.add_argument("--data-dir", help="where the browser profile and sign-in are kept")
+    ap.add_argument("--base", default=BASE, help="Dutchie backoffice address")
+    ap.add_argument("--channel", help="chrome or msedge (default: try both)")
+    ap.add_argument("--self-test", action="store_true", help="open, check the button is wired up, close")
+    sys.exit(asyncio.run(run(ap.parse_args())))
+
+
+if __name__ == "__main__":
+    main()

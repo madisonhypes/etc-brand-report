@@ -139,6 +139,51 @@ how the bug hid. Never drop Los Angeles from `ZONES`, and never test dates in on
 calendar arithmetic on year/month/day numbers the app built itself with `Date.UTC`, not on
 dates read from the file.)
 
+## Get from Dutchie (helper/dutchie_helper.py)
+
+Added on the `dutchie-fetch` branch, December 2026. Not published until the owner says so.
+
+What it is: an optional helper (Python + the `playwright` package, using the Chrome already
+installed) that opens the tool in its own Chrome window and adds `window.etcDutchie` to that one
+page. The page then shows "Get from Dutchie": pick From and To, and the helper opens the Dutchie
+backoffice, types the two dates on the Sales Report and on the Product Sales Report, clicks Run
+and Actions > Export on each, and hands both files to the page. Without the helper the block is
+hidden and the tool is exactly as before; drag-and-drop always stays.
+
+Rules the owner set. Keep them:
+
+1. A person signs in to Dutchie. Never store, type or ask for the password or a sign-in code.
+   The Dutchie account used for this can only see reports.
+2. Work the visible page like a person: go to the page, type dates, click Run, click Export.
+   Never call Dutchie's internal addresses directly and never click anything else.
+3. Never load a wrong report. The page checks every file: right columns for its kind, the dates
+   written at the top of the file equal the dates asked for, no row outside them. On any doubt it
+   loads nothing and says "export it by hand".
+4. The export holds customer names. It goes from Dutchie to the page in memory; the downloaded
+   file is deleted at once. Nothing is uploaded anywhere.
+5. Dutchie's own sign-in is forgotten when the browser closes. The helper remembers it in
+   `dutchie-session.json` next to the working copy for `SIGN_IN_AGAIN_DAYS` (7), then a person
+   signs in again. "Sign out of Dutchie" in the page removes it. That file is as sensitive as
+   being signed in; it must never be copied anywhere or committed.
+
+Why two reports: the Sales Report has Vendor Name (plus time of sale, cost, package IDs) but no
+Brand Name; the Product Sales Report has Brand Name but no Vendor Name. A brand with its own
+vendor line in Dutchie is pulled from the Sales Report; a brand that arrives through a shared
+distributor can only be pulled from the Product Sales Report. The page loads both, shows the
+Sales Report first, and typing a name also searches the other report (click to switch).
+After a Dutchie fetch every day in the range starts selected; a hand-dropped file still starts
+with no days selected.
+
+If Dutchie changes its pages, fix the `SEL_*` lines at the top of the helper; they are the only
+place that knows what Dutchie's page looks like.
+
+Tests: `python tests/run_dutchie_tests.py`. They run the real helper against a pretend Dutchie
+built inside the test file (same page addresses and buttons, made-up sales) and NEVER touch the
+real Dutchie. Do not add a test that signs in to the real one.
+
+Not done yet: the Mac launcher does not start the helper, and installed launchers only download
+`app.html`, so the helper needs its own one-time install on each computer that wants it.
+
 ## Tests
 
 `python tests/run_tests.py` builds the source to a temporary file and, in each time zone,

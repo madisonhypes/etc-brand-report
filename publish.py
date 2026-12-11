@@ -34,6 +34,7 @@ SHIP = [
     "app.html", "version.txt",                                   # what the store computers download
     "app.template.html", "build-assets/xlsx.full.min.js",        # the source
     "build.py", "publish.py", "make_installers.py", "tests/run_tests.py",
+    "helper/dutchie_helper.py", "tests/run_dutchie_tests.py",
     "Emerald Triangle Brand Report.bat", "icon.ico",
     "mac/launcher", "mac/Info.plist", "mac/icon.icns",
     "old-launcher/Emerald Triangle Brand Report.vbs",

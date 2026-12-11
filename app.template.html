@@ -305,6 +305,27 @@
   .go:disabled{opacity:.34;cursor:not-allowed;box-shadow:none;background:var(--panel-2);color:var(--muted);}
   .go:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
 
+  /* ── get from Dutchie (only shown when the Dutchie helper opened this window) ── */
+  .dutchie{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);}
+  .dutchie[hidden],.dt-foot[hidden],.dt-switch[hidden]{display:none;}
+  .dt-title{font-size:12.5px;color:var(--muted);margin-bottom:10px;}
+  .dt-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;}
+  .dt-row label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);}
+  .dt-row input[type=date]{font:inherit;font-size:13.5px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;color-scheme:dark;}
+  .dt-row input[type=date]:focus{outline:none;border-color:var(--emerald-deep);}
+  .dt-btn{font:inherit;font-size:13.5px;font-weight:600;color:#07160D;background:var(--emerald);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;}
+  .dt-btn:hover{background:var(--emerald-deep);color:var(--text);}
+  .dt-btn:disabled{opacity:.55;cursor:default;}
+  .dt-say{margin-top:10px;font-size:12.5px;line-height:1.5;min-height:18px;color:var(--muted);}
+  .dt-say.ok{color:var(--emerald);} .dt-say.err{color:var(--danger);} .dt-say.warn{color:var(--warn);}
+  .dt-switch{display:flex;gap:8px;margin-top:10px;}
+  .dt-switch button{flex:1;font:inherit;font-size:12.5px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:8px;padding:7px 8px;cursor:pointer;}
+  .dt-switch button.on{color:var(--text);border-color:var(--emerald-deep);background:var(--emerald-glow);}
+  .dt-foot{margin-top:8px;font-size:11.5px;color:var(--muted);}
+  .dt-link{font:inherit;font-size:inherit;color:var(--muted);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;}
+  .dt-link:hover{color:var(--text);}
+  .listhead.other{border-top:1px solid var(--line-soft);}
+  .opt.other .opt-box{border-style:dashed;color:var(--muted);}
   .status{min-height:20px;font-size:13.5px;text-align:center;transition:.2s;line-height:1.5;}
   .status.ok{color:var(--emerald);}
   .status.err{color:var(--danger);}
@@ -370,6 +391,21 @@
         <div class="stat"><div class="n" id="stBrands">—</div><div class="l" id="stItemsLabel">Brands found</div></div>
         <div class="stat"><div class="n" id="stRange">—</div><div class="l">Period</div></div>
       </div>
+    </div>
+
+    <div class="dutchie" id="dutchie" hidden>
+      <div class="dt-title">Or get it straight from Dutchie</div>
+      <div class="dt-row">
+        <label>From <input type="date" id="dtFrom"></label>
+        <label>To <input type="date" id="dtTo"></label>
+        <button type="button" class="dt-btn" id="dtGo">Get from Dutchie</button>
+      </div>
+      <div class="dt-say" id="dtSay"></div>
+      <div class="dt-switch" id="dtSwitch" hidden>
+        <button type="button" data-kind="sales">Sales Report · by vendor</button>
+        <button type="button" data-kind="product">Product Sales Report · by brand</button>
+      </div>
+      <div class="dt-foot" id="dtFoot" hidden><span id="dtDays"></span> <button type="button" class="dt-link" id="dtOut">Sign out of Dutchie</button></div>
     </div>
   </div>
 
@@ -672,6 +708,7 @@
   fileInput.addEventListener("change",e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); });
 
   function readFile(file){
+    dt=null; dtPaint();
     setStatus("Reading <code>"+esc(file.name)+"</code>…","muted");
     const r=new FileReader();
     r.onload=ev=>{ try{ parseWorkbook(new Uint8Array(ev.target.result), file.name); }
@@ -956,6 +993,137 @@
     return {resolved, missing};
   }
 
+  // ── get the report from Dutchie ──
+  // Only there when the Dutchie helper opened this window: the helper adds
+  // window.etcDutchie. Everywhere else this stays hidden and nothing changes.
+  // The helper fetches BOTH Dutchie reports for the dates: the Sales Report
+  // (filter by vendor) and the Product Sales Report (filter by brand). One is
+  // shown at a time; typing a name also searches the other one.
+  const DT_PROTOCOL=1;
+  const DT_KINDS={
+    sales:  {label:"Sales Report",         need:["Vendor Name","Order Time"]},
+    product:{label:"Product Sales Report", need:["Brand Name","solddate"]}
+  };
+  const dtBox=$("dutchie"), dtFrom=$("dtFrom"), dtTo=$("dtTo"), dtGo=$("dtGo"), dtSay=$("dtSay"),
+        dtFoot=$("dtFoot"), dtDays=$("dtDays"), dtOut=$("dtOut"), dtSwitch=$("dtSwitch");
+  let dt=null, dtBusy=false;
+  const dtYmd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());   // local time, never UTC
+  const dtNice=k=>{ const p=k.split("-"); return (+p[1])+"/"+(+p[2])+"/"+p[0]; };
+  const dtOtherKind=()=>dt.active==="sales"?"product":"sales";
+  function dtTell(msg,cls){ dtSay.className="dt-say "+(cls||""); dtSay.innerHTML=msg; }
+  function dtSigned(days){
+    dtFoot.hidden=!(days>0);
+    dtDays.textContent=days>0 ? "Dutchie sign-in is remembered on this computer for "+days+" more day"+(days===1?"":"s")+"." : "";
+  }
+  function dtPaint(){
+    dtSwitch.hidden=!dt;
+    [...dtSwitch.querySelectorAll("button")].forEach(b=>b.classList.toggle("on", !!dt && b.dataset.kind===dt.active));
+  }
+  function dtBytes(b64){ const bin=atob(b64), out=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
+
+  // a quick look inside one report: its columns, the dates it says it covers,
+  // the days its rows really fall on, and the vendor or brand names in it
+  function dtPeek(bytes){
+    const wb=XLSX.read(bytes,{type:"array",cellDates:true});
+    const grid=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,blankrows:false,defval:null});
+    const out={cols:[],names:[],counts:{},from:null,to:null,rows:0,lo:null,hi:null};
+    let hIdx=-1;
+    for(let i=0;i<Math.min(grid.length,30);i++){ if((grid[i]||[]).filter(c=>KNOWN.has(norm(c))).length>=3){ hIdx=i; break; } }
+    if(hIdx===-1) return out;
+    out.cols=(grid[hIdx]||[]).map(norm);
+    for(let i=0;i<hIdx;i++){
+      const row=grid[i]||[];
+      for(let c=0;c<row.length;c++){
+        const t=String(row[c]==null?"":row[c]).trim().toLowerCase();
+        if(t.startsWith("from date")) out.from=findDate(row.slice(c+1))||out.from;
+        if(t.startsWith("to date"))   out.to=findDate(row.slice(c+1))||out.to;
+      }
+    }
+    let col=-1;  for(const fc of FILTER_COLUMNS){ col=out.cols.indexOf(norm(fc)); if(col!==-1) break; }
+    let dcol=-1; for(const dc of DATE_COLUMNS){ dcol=out.cols.indexOf(norm(dc)); if(dcol!==-1) break; }
+    for(let i=hIdx+1;i<grid.length;i++){
+      const r=grid[i];
+      if(!Array.isArray(r)||!r.some(c=>c!=null&&String(c).trim()!=="")) continue;
+      out.rows++;
+      if(col!==-1){ const b=String(r[col]==null?"":r[col]).trim(); if(b) out.counts[b]=(out.counts[b]||0)+1; }
+      if(dcol!==-1){ const d=cellDay(r[dcol]); if(d){ const k=keyOf(d); if(out.lo===null||k<out.lo) out.lo=k; if(out.hi===null||k>out.hi) out.hi=k; } }
+    }
+    out.names=Object.keys(out.counts).sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
+    return out;
+  }
+  // never load a report that is not what was asked for
+  function dtCheck(kind,p,from,to){
+    const L=DT_KINDS[kind].label;
+    if(!DT_KINDS[kind].need.every(c=>p.cols.indexOf(norm(c))!==-1)) return "Dutchie sent a file that is not the "+L+".";
+    if(!p.from||!p.to) return "The "+L+" from Dutchie does not say which dates it covers.";
+    if(dtYmd(p.from)!==from||dtYmd(p.to)!==to) return "The "+L+" from Dutchie covers "+dtNice(dtYmd(p.from))+" to "+dtNice(dtYmd(p.to))+", not the dates you asked for.";
+    if((p.lo&&p.lo<from)||(p.hi&&p.hi>to)) return "The "+L+" from Dutchie has sales outside the dates you asked for.";
+    return "";
+  }
+  function dtUse(kind, thenPick){
+    dt.active=kind;
+    parseWorkbook(dt[kind].bytes, dt[kind].name);
+    if(allDays.length) applyPreset("all");          // the dates were just chosen, so start with all of them
+    dtPaint();
+    if(thenPick && brands.indexOf(thenPick)!==-1) toggleBrand(thenPick);
+  }
+  // names from the report that is NOT showing, offered while typing
+  function dtOther(query){
+    if(!dt) return "";
+    const k=dtOtherKind(), o=dt[k], L=DT_KINDS[k].label;
+    if(!o.names.length) return "";
+    if(!query) return '<div class="listhead other">Type a name to search the '+L+' too</div>';
+    const m=o.names.filter(b=>b.toLowerCase().includes(query)).slice(0,30);
+    if(!m.length) return "";
+    return '<div class="listhead other">In the '+L+' · click to switch to it</div>'+m.map(b=>
+      '<div class="opt other" role="option" aria-selected="false" data-other="'+esc(b)+'">'+
+        '<span class="opt-box">↔</span>'+
+        '<span class="opt-name">'+hl(b,query)+'</span>'+
+        '<span class="cnt">'+fmt(o.counts[b])+' rows</span></div>').join("");
+  }
+  function pickOpt(o){
+    if(o.dataset.other!=null && dt) dtUse(dtOtherKind(), o.dataset.other);
+    else toggleBrand(o.dataset.brand);
+  }
+  function dtFetch(){
+    if(dtBusy) return;
+    const from=dtFrom.value, to=dtTo.value;
+    if(!from||!to){ dtTell("Pick a From date and a To date first.","warn"); return; }
+    dtBusy=true; dtGo.disabled=true; dtTell("Starting…");
+    const done=()=>{ dtBusy=false; dtGo.disabled=false; };
+    window.etcDutchie({action:"fetch",from:from,to:to}).then(res=>{
+      done();
+      if(!res||!res.ok){ dtTell(esc((res&&res.error)||"The Dutchie helper did not answer."),"err"); return; }
+      try{
+        const got={from:from,to:to,active:"sales"};
+        for(const k of ["sales","product"]){
+          const bytes=dtBytes(res.reports[k].data), p=dtPeek(bytes), bad=dtCheck(k,p,from,to);
+          if(bad){ dtTell(esc(bad)+" Nothing was loaded.","err"); return; }
+          got[k]={bytes:bytes,name:res.reports[k].name,names:p.names,counts:p.counts,rows:p.rows};
+        }
+        dtSigned(res.daysLeft||0);
+        if(!got.sales.rows && !got.product.rows){ dtTell("Dutchie has no sales between "+dtNice(from)+" and "+dtNice(to)+".","warn"); return; }
+        dt=got;
+        dtUse(got.sales.rows?"sales":"product");
+        dtTell("Got both reports from Dutchie for "+dtNice(from)+" to "+dtNice(to)+".","ok");
+      }catch(err){ console.error(err); dtTell("Couldn't read what Dutchie sent. Nothing was loaded.","err"); }
+    }, ()=>{ done(); dtTell("The Dutchie helper stopped answering. Close this window and open the program again.","err"); });
+  }
+  if(dtBox && typeof window.etcDutchie==="function"){
+    window.__etcDutchieSays=text=>{ if(dtBusy) dtTell(esc(text)); };
+    dtGo.addEventListener("click",dtFetch);
+    dtSwitch.addEventListener("click",e=>{ const b=e.target.closest("button"); if(b && dt && b.dataset.kind!==dt.active) dtUse(b.dataset.kind); });
+    dtOut.addEventListener("click",()=>{ window.etcDutchie({action:"signout"}).then(()=>{ dtSigned(0); dtTell("Signed out of Dutchie on this computer."); },()=>{}); });
+    window.etcDutchie({action:"hello"}).then(r=>{
+      dtBox.hidden=false;
+      if(!r||!r.ok||r.protocol!==DT_PROTOCOL){ dtGo.disabled=true; dtTell("The Dutchie part of this program needs to be installed again on this computer.","warn"); return; }
+      // start on last month, the usual report
+      const now=new Date(), first=new Date(now.getFullYear(),now.getMonth()-1,1), last=new Date(now.getFullYear(),now.getMonth(),0);
+      dtFrom.value=dtYmd(first); dtTo.value=dtYmd(last); dtFrom.max=dtTo.max=dtYmd(now);
+      dtSigned(r.daysLeft||0);
+    },()=>{});
+  }
+
   // ── brand/vendor multi-select ──
   function openList(q){
     const query=(q==null?brandInput.value:q).trim().toLowerCase();
@@ -967,7 +1135,7 @@
       ? '<div class="listhead">'+sel+matches.length+" of "+brands.length+" "+noun()+"s match</div>"
       : '<div class="listhead">'+sel+"all "+brands.length+" "+noun()+"s · click to add or remove</div>";
     if(!matches.length){
-      brandList.innerHTML=head+'<div class="empty">No '+noun()+' matches “'+esc(query)+'”.</div>';
+      brandList.innerHTML=head+'<div class="empty">No '+noun()+' matches “'+esc(query)+'”.</div>'+dtOther(query);
     } else {
       brandList.innerHTML=head+matches.map((b,i)=>{
         const on=selectedBrands.has(b);
@@ -975,7 +1143,7 @@
           '<span class="opt-box">✓</span>'+
           '<span class="opt-name">'+hl(b,query)+'</span>'+
           '<span class="cnt">'+fmt(brandCounts[b])+' rows</span></div>';
-      }).join("");
+      }).join("")+dtOther(query);
     }
     brandList.classList.add("show"); combo.classList.add("open"); brandInput.setAttribute("aria-expanded","true");
   }
@@ -1005,7 +1173,7 @@
     const opts=[...brandList.querySelectorAll(".opt")];
     if(e.key==="ArrowDown"){ e.preventDefault(); if(!brandList.classList.contains("show"))openList(); activeIdx=Math.min(activeIdx+1,opts.length-1); paint(opts); }
     else if(e.key==="ArrowUp"){ e.preventDefault(); activeIdx=Math.max(activeIdx-1,0); paint(opts); }
-    else if(e.key==="Enter"){ e.preventDefault(); if(activeIdx>=0&&opts[activeIdx]) toggleBrand(opts[activeIdx].dataset.brand); else tryExact(); }
+    else if(e.key==="Enter"){ e.preventDefault(); if(activeIdx>=0&&opts[activeIdx]) pickOpt(opts[activeIdx]); else tryExact(); }
     else if(e.key==="Escape"){ closeList(); }
     else if(e.key==="Backspace" && brandInput.value===""){
       const chosen=brands.filter(b=>selectedBrands.has(b));
@@ -1014,7 +1182,7 @@
   });
   function paint(opts){ opts.forEach((o,i)=>o.classList.toggle("active",i===activeIdx)); if(opts[activeIdx]) opts[activeIdx].scrollIntoView({block:"nearest"}); }
 
-  brandList.addEventListener("click",e=>{ const o=e.target.closest(".opt"); if(o) toggleBrand(o.dataset.brand); });
+  brandList.addEventListener("click",e=>{ const o=e.target.closest(".opt"); if(o) pickOpt(o); });
   chips.addEventListener("click",e=>{
     const x=e.target.closest(".chip-x");
     if(x){ e.stopPropagation(); toggleBrand(x.dataset.remove); }
