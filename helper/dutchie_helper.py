@@ -33,6 +33,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -57,6 +58,35 @@ SEL_RUN       = '[data-testid="reports-control-bar-run-button"]'
 SEL_ACTIONS   = '[data-testid="user-actions-menu-button"]'
 SEL_POPUP     = ".MuiPopover-root"
 EXPORT_LABEL  = "Export"
+
+# THE LOCK. The tool page updates itself from GitHub, so it is the one part of
+# this that someone else could change (by getting into the GitHub account). The
+# tool window therefore runs in a browser of its own that has no way out to the
+# internet at all: every address is sent to a dead end, and the page's update
+# check is answered by this helper, which itself asks only the four addresses
+# below and sends nothing of the page's along. Reports the page was given have
+# nowhere to go. Dutchie is opened in a second, separate browser.
+UPDATE_REPO = "madisonhypes/etc-brand-report"
+UPDATE_URLS = {
+    "https://raw.githubusercontent.com/%s/main/version.txt" % UPDATE_REPO: None,
+    "https://raw.githubusercontent.com/%s/main/app.html" % UPDATE_REPO: None,
+    "https://api.github.com/repos/%s/contents/version.txt" % UPDATE_REPO: "?ref=main",
+    "https://api.github.com/repos/%s/contents/app.html" % UPDATE_REPO: "?ref=main",
+}
+# The page's lettering comes from Google Fonts. The helper fetches that one style
+# sheet (this exact address) and only the font files that sheet itself names.
+FONT_CSS = ("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700"
+            "&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap")
+FONT_FILES = "https://fonts.gstatic.com/"
+DEAD_END = "http://127.0.0.1:9"     # nothing listens there
+LOCK_ARGS = [
+    "--proxy-server=" + DEAD_END, "--proxy-bypass-list=<-loopback>",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--disable-quic", "--dns-prefetch-disable",
+]
+LOCK_SCRIPT = """(() => { for (const n of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel',
+  'WebTransport', 'WebSocket', 'WebSocketStream', 'EventSource', 'PresentationRequest'])
+  { try { delete window[n]; Object.defineProperty(window, n, {value: undefined, configurable: false, writable: false}); } catch (e) {} } })();"""
 
 BY_HAND = " You can still export it from Dutchie by hand and drop the file in."
 
@@ -182,6 +212,93 @@ def open_plain(app):
         pass
 
 
+async def open_tool_window(pw, profile, downloads, channels, headless=False):
+    """The tool's own browser: no way out to the internet (see THE LOCK above)."""
+    last = None
+    for channel in channels:
+        try:
+            context = await pw.chromium.launch_persistent_context(
+                str(profile), channel=channel, headless=headless, no_viewport=not headless,
+                accept_downloads=True, downloads_path=str(downloads),
+                args=["--app=about:blank", "--window-size=780,960"] + LOCK_ARGS)
+            return context, channel
+        except Exception as e:
+            last = e
+    raise RuntimeError("Could not start Chrome or Edge: %s" % last)
+
+
+def github_fetcher(pw):
+    """Asks GitHub for one of the four update addresses. Nothing from the page goes along."""
+    box = {}
+
+    async def fetch_update(url, agent=None):
+        if "api" not in box:
+            box["api"] = await pw.request.new_context()
+        headers = {"Cache-Control": "no-cache"}
+        if url.startswith("https://api.github.com/"):
+            headers["Accept"] = "application/vnd.github.raw"
+        if agent:                             # the browser's own name, so Google sends the right font format
+            headers["User-Agent"] = agent
+        r = await box["api"].get(url, headers=headers, timeout=60000, max_redirects=0)
+        return r.status, r.headers.get("content-type", "text/plain"), await r.body()
+
+    return fetch_update
+
+
+async def lock_tool_window(context, tool_page, app_url, fetch_update):
+    """Let the tool page load itself and ask for its update; refuse everything else."""
+
+    fonts = set()                             # font files named by the style sheet the helper fetched
+
+    async def gate(route, request):
+        try:
+            url = request.url
+            if request.method == "GET" and (url == FONT_CSS or url in fonts):
+                try:
+                    status, kind, body = await fetch_update(url, request.headers.get("user-agent"))
+                except Exception:
+                    return await route.abort("internetdisconnected")
+                if url == FONT_CSS and status == 200:
+                    fonts.update(re.findall(r"url\((" + re.escape(FONT_FILES) + r"[^)\s'\"]+)\)", body.decode("utf-8", "replace")))
+                return await route.fulfill(status=status, body=body, headers={
+                    "content-type": kind, "access-control-allow-origin": "*", "cache-control": "max-age=86400"})
+            bare = url.split("#")[0].split("?")[0]
+            if url.startswith(("data:", "blob:", "about:")):
+                return await route.continue_()
+            if url.startswith("file:"):
+                if bare == app_url:
+                    return await route.continue_()
+                return await route.abort("blockedbyclient")
+            if bare in UPDATE_URLS:
+                cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "cache-control": "no-store"}
+                if request.method == "OPTIONS":
+                    return await route.fulfill(status=204, headers=cors)
+                if request.method == "GET":
+                    try:
+                        status, kind, body = await fetch_update(bare + (UPDATE_URLS[bare] or ""))
+                    except Exception:
+                        return await route.abort("internetdisconnected")
+                    cors["content-type"] = kind
+                    return await route.fulfill(status=status, headers=cors, body=body)
+            log("lock: refused %s %s" % (request.method, bare[:80]))
+            await route.abort("blockedbyclient")
+        except Exception:
+            try:
+                await route.abort("blockedbyclient")
+            except Exception:
+                pass
+
+    await context.route("**/*", gate)
+    if hasattr(context, "route_web_socket"):
+        await context.route_web_socket("**/*", lambda ws: asyncio.ensure_future(ws.close()))
+    await context.add_init_script(LOCK_SCRIPT)
+
+    def no_other_windows(page):
+        if page is not tool_page:
+            asyncio.ensure_future(page.close())
+    context.on("page", no_other_windows)
+
+
 def parse_day(text, what):
     try:
         return dt.datetime.strptime(str(text), "%Y-%m-%d").date()
@@ -204,8 +321,12 @@ def check_dates(frm, to, today=None):
 class Dutchie:
     """Everything that touches Dutchie. One instance per open tool window."""
 
-    def __init__(self, context, data_dir, options=None):
+    def __init__(self, context, data_dir, options=None, open_context=None, profile=None):
+        # Either a browser that is already open (context), or a way to open one
+        # just for the length of each fetch (open_context) with its folder (profile).
         self.context = context
+        self.open_context = open_context
+        self.profile = profile
         self.opts = options or Options()
         self.data_dir = pathlib.Path(data_dir)
         self.session_file = self.data_dir / "dutchie-session.json"
@@ -241,6 +362,8 @@ class Dutchie:
         """At launch: put a still-fresh sign-in back, or forget an old one."""
         saved = self._read_session()
         if self._fresh(saved) and saved.get("base") == self.opts.base and saved.get("cookies"):
+            if self.context is None:
+                return True                   # put back when the Dutchie browser opens
             try:
                 await self.context.add_cookies(saved["cookies"])
                 return True
@@ -269,7 +392,10 @@ class Dutchie:
             self.session_file.unlink()
         except OSError:
             pass
-        await self.context.clear_cookies()
+        if self.context is not None:
+            await self.context.clear_cookies()
+        elif self.profile:
+            shutil.rmtree(self.profile, ignore_errors=True)   # the Dutchie browser's own memory, too
 
     # ── small page helpers ──────────────────────────────────────────────
     async def _there(self, selector):
@@ -409,7 +535,18 @@ class Dutchie:
         a, b = check_dates(frm, to)
         async with self.lock:
             signed_in_now = False
-            self.page = await self.context.new_page()
+            own = None
+            if self.open_context:
+                try:
+                    own = self.context = await self.open_context()
+                except Exception as e:
+                    self.context = None
+                    log("could not open the Dutchie browser: %s" % str(e).splitlines()[0])
+                    raise Problem("browser", "Could not open a browser window for Dutchie.%s" % BY_HAND)
+                await self.restore_session()
+                self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
+            else:
+                self.page = await self.context.new_page()
             try:
                 out = {}
                 for key in ("sales", "product"):
@@ -428,6 +565,12 @@ class Dutchie:
                 except Exception:
                     pass
                 self.page = None
+                if own is not None:
+                    try:
+                        await own.close()
+                    except Exception:
+                        pass
+                    self.context = None
 
     # ── the one doorway from the tool window ────────────────────────────
     async def attach(self, tool_page, allowed_url):
@@ -498,31 +641,31 @@ async def run(args):
         log("The tool is already open with Get from Dutchie; not starting a second one.")
         return 0
     app_url = app.resolve().as_uri()
-    profile = data_dir / "dutchie-profile"
-    profile.mkdir(parents=True, exist_ok=True)
+    tool_profile = data_dir / "tool-profile"          # the tool window's browser (locked)
+    profile = data_dir / "dutchie-profile"            # the Dutchie browser, open only during a fetch
+    tool_profile.mkdir(parents=True, exist_ok=True)
 
     async with async_playwright() as pw:
-        context = None
         downloads = tempfile.mkdtemp(prefix="etcbr-")
-        for channel in ([args.channel] if args.channel else ["chrome", "msedge"]):
-            try:
-                context = await pw.chromium.launch_persistent_context(
-                    str(profile), channel=channel, headless=False, no_viewport=True,
-                    accept_downloads=True, downloads_path=downloads,
-                    args=["--app=about:blank", "--window-size=780,960"])
-                break
-            except Exception as e:
-                last = e
-        if context is None:
-            log("Could not start Chrome or Edge: %s" % last)
+        try:
+            context, channel = await open_tool_window(pw, tool_profile, downloads, [args.channel] if args.channel else ["chrome", "msedge"])
+        except Exception as e:
+            log(str(e).splitlines()[0])
             shutil.rmtree(downloads, ignore_errors=True)
             if args.plain_on_failure:
                 open_plain(app)
             return 3
 
-        dutchie = Dutchie(context, data_dir, Options(base=args.base))
-        await dutchie.restore_session()
+        async def open_dutchie():
+            profile.mkdir(parents=True, exist_ok=True)
+            return await pw.chromium.launch_persistent_context(
+                str(profile), channel=channel, headless=False, no_viewport=True,
+                accept_downloads=True, downloads_path=downloads, args=["--window-size=1200,900"])
+
+        dutchie = Dutchie(None, data_dir, Options(base=args.base), open_context=open_dutchie, profile=profile)
+        await dutchie.restore_session()               # forgets a sign-in that is too old
         tool = context.pages[0] if context.pages else await context.new_page()
+        await lock_tool_window(context, tool, app_url, github_fetcher(pw))
         await dutchie.attach(tool, app_url)
         keep_tool_exports(tool)
         await tool.goto(app_url)
@@ -530,9 +673,11 @@ async def run(args):
         if args.self_test:
             ok = await tool.evaluate("async () => { const r = await window.etcDutchie({action: 'hello'}); return r && r.ok && r.protocol; }")
             shown = await tool.evaluate("() => { const b = document.getElementById('dutchie'); return !!b && !b.hidden; }")
-            print("self-test: page answered protocol %s; Get from Dutchie shown: %s" % (ok, shown))
+            out = await tool.evaluate("() => fetch('https://example.com/', {mode: 'no-cors'}).then(() => true, () => false)")
+            print("self-test: page answered protocol %s; Get from Dutchie shown: %s; page can reach the internet: %s" % (ok, shown, out))
             await context.close()
-            return 0 if ok == PROTOCOL else 4
+            shutil.rmtree(downloads, ignore_errors=True)
+            return 0 if ok == PROTOCOL and not out else 4
 
         closed = asyncio.Event()
         tool.on("close", lambda *_: closed.set())

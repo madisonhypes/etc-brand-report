@@ -170,6 +170,18 @@ Rules the owner set. Keep them:
    signs in again. "Sign out of Dutchie" in the page removes it. That file is as sensitive as
    being signed in; it must never be copied anywhere or committed.
 
+6. THE LOCK. The tool page updates itself from GitHub, so it is the one part someone else could
+   change by getting into the GitHub account, and the helper hands that page reports with
+   customer names. So the tool window runs in a browser of its own that cannot reach the
+   internet: every address goes to a dead end (`LOCK_ARGS`), every request is refused
+   (`lock_tool_window`), and the page's update check and its Google fonts are fetched by the
+   helper itself from a fixed list (`UPDATE_URLS`, `FONT_CSS`), with nothing of the page's sent
+   along. Dutchie opens in a second browser only for the length of a fetch. Never loosen this:
+   no new allowed address without the owner, never pass the page's own query or headers on, and
+   never put the tool page and Dutchie back in one browser. If the page's font link or update
+   addresses change, change the lists in the helper to match (the helper only reaches computers
+   through a new install zip, so plan that).
+
 Why two reports: the Sales Report has Vendor Name (plus time of sale, cost, package IDs) but no
 Brand Name; the Product Sales Report has Brand Name but no Vendor Name. A brand with its own
 vendor line in Dutchie is pulled from the Sales Report; a brand that arrives through a shared
@@ -210,6 +222,9 @@ does that one-time setup). It runs it windowless (`pythonw`) with `--log --plain
 step log is `dutchie-helper.log` in `%LocalAppData%\EmeraldTriangleBrandReport\`. Otherwise it
 opens `app.html` as before. The old `.vbs` launcher cannot start the helper: a computer that wants
 Get from Dutchie needs the new folder from the Windows zip.
+
+The helper is deliberately NOT updated from GitHub (owner's decision, December 2026): a page
+runs inside the browser, a helper is a program. Fixes to it go out as a new install zip.
 
 A second helper for the same folder steps aside (`only_one`, a lock file), so a second click on
 the icon while the tool is open does nothing.
